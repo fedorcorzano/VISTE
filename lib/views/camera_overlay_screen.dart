@@ -430,6 +430,20 @@ class _CameraOverlayScreenState extends State<CameraOverlayScreen> {
   bool _isGuidingDestinationB = false;
 
   int? _editingSessionPhotoIndex; // Índice de la foto de la sesión que se está editando
+  String? _activeDraggingPinId; // Pin en movimiento continuo sobre la foto
+
+  int? _findNearestStickerIndex(Offset tapPos, {double maxDistance = 30.0}) {
+    int? closestIndex;
+    double minDistance = maxDistance;
+    for (int i = 0; i < _placedStickers.length; i++) {
+      final dist = (tapPos - _placedStickers[i].position).distance;
+      if (dist < minDistance) {
+        minDistance = dist;
+        closestIndex = i;
+      }
+    }
+    return closestIndex;
+  }
 
   /// Abre la hoja modal de Validación del Gestor de Proyectos (Herramientas, Materiales y Responsables SST)
   void _openManagerValidationSheet() {
@@ -3705,8 +3719,9 @@ class _CameraOverlayScreenState extends State<CameraOverlayScreen> {
                     transformationController: _transformationController,
                     minScale: 1.0,
                     maxScale: 6.0,
-                    panEnabled: _overlayMode == OverlayDisplayMode.pines,
-                    scaleEnabled: true,
+                    panEnabled: _overlayMode == OverlayDisplayMode.pines &&
+                        _activeDraggingPinId == null,
+                    scaleEnabled: _activeDraggingPinId == null,
                     child: Center(
                       child: AspectRatio(
                         aspectRatio: _imageAspectRatio,
@@ -3785,6 +3800,17 @@ class _CameraOverlayScreenState extends State<CameraOverlayScreen> {
                               behavior: HitTestBehavior.translucent,
                               onTapUp: (details) {
                                 if (_overlayMode == OverlayDisplayMode.pines) {
+                                  final hitIdx = _findNearestStickerIndex(
+                                    details.localPosition,
+                                    maxDistance: 28.0,
+                                  );
+                                  if (hitIdx != null) {
+                                    _showPinOptionsModal(
+                                      _placedStickers[hitIdx],
+                                      hitIdx,
+                                    );
+                                    return;
+                                  }
                                   // Centrar el pin en el punto exacto del toque
                                   final Offset tapPosition = Offset(
                                     details.localPosition.dx,
@@ -3817,196 +3843,228 @@ class _CameraOverlayScreenState extends State<CameraOverlayScreen> {
                                   }
                                 }
                               },
-                              onPanStart: _overlayMode == OverlayDisplayMode.medidas
-                                  ? (details) {
-                                      final tap = details.localPosition;
-
-                                      // 1. Si hay una cota seleccionada, verificar si toca Manija A (Origen) o Manija B (Destino)
-                                      if (_selectedMeasurement != null) {
-                                        final sel = _selectedMeasurement!;
-                                        if ((tap - sel.startOffset).distance <= 36.0) {
-                                          setState(() {
-                                            _isDraggingHandleA = true;
-                                            _showLoupe = true;
-                                            _loupeFocalPoint = sel.startOffset;
-                                            _loupeAccentColor = const Color(0xFF00E676);
-                                          });
-                                          return;
-                                        }
-                                        if ((tap - sel.endOffset).distance <= 36.0) {
-                                          setState(() {
-                                            _isDraggingHandleB = true;
-                                            _showLoupe = true;
-                                            _loupeFocalPoint = sel.endOffset;
-                                            _loupeAccentColor = const Color(0xFF00E676);
-                                          });
-                                          return;
-                                        }
-                                      }
-
-                                      // 2. Verificar si toca alguna otra cota existente
-                                      final hitIdx = _findHitMeasurementIndex(tap);
-                                      if (hitIdx != null) {
-                                        final hitM = _linearMeasurements[hitIdx];
-                                        final distA = (tap - hitM.startOffset).distance;
-                                        final distB = (tap - hitM.endOffset).distance;
-                                        if (distA <= 36.0) {
-                                          setState(() {
-                                            _selectedMeasurementId = hitM.id;
-                                            _isDraggingHandleA = true;
-                                            _showLoupe = true;
-                                            _loupeFocalPoint = hitM.startOffset;
-                                            _loupeAccentColor = const Color(0xFF00E676);
-                                          });
-                                          return;
-                                        } else if (distB <= 36.0) {
-                                          setState(() {
-                                            _selectedMeasurementId = hitM.id;
-                                            _isDraggingHandleB = true;
-                                            _showLoupe = true;
-                                            _loupeFocalPoint = hitM.endOffset;
-                                            _loupeAccentColor = const Color(0xFF00E676);
-                                          });
-                                          return;
-                                        } else {
-                                          setState(() {
-                                            _selectedMeasurementId = hitM.id;
-                                            _guidedOriginA = null;
-                                          });
-                                          return;
-                                        }
-                                      }
-
-                                      // 3. Flujo guiado con Lupa y Retícula:
-                                      if (_guidedOriginA == null) {
-                                        // PASO 1: Iniciar guiado del Origen (A)
-                                        setState(() {
-                                          _selectedMeasurementId = null;
-                                          _isGuidingOriginA = true;
-                                          _showLoupe = true;
-                                          _loupeFocalPoint = tap;
-                                          _loupeAccentColor = const Color(0xFF00E676);
-                                        });
-                                      } else {
-                                        // PASO 2: Iniciar guiado del Destino (B) con cota elástica desde A
-                                        setState(() {
-                                          _selectedMeasurementId = null;
-                                          _isGuidingDestinationB = true;
-                                          _showLoupe = true;
-                                          _loupeFocalPoint = tap;
-                                          _guidedTargetB = tap;
-                                          _loupeAccentColor = const Color(0xFF38BDF8);
-                                        });
-                                      }
+                              onPanStart: (details) {
+                                final tap = details.localPosition;
+                                if (_overlayMode == OverlayDisplayMode.pines) {
+                                  final hitIdx = _findNearestStickerIndex(
+                                    tap,
+                                    maxDistance: 30.0,
+                                  );
+                                  if (hitIdx != null) {
+                                    setState(() {
+                                      _activeDraggingPinId = _placedStickers[hitIdx].id;
+                                    });
+                                    HapticFeedback.selectionClick();
+                                  }
+                                  return;
+                                }
+                                if (_overlayMode == OverlayDisplayMode.medidas) {
+                                  // 1. Si hay una cota seleccionada, verificar si toca Manija A (Origen) o Manija B (Destino)
+                                  if (_selectedMeasurement != null) {
+                                    final sel = _selectedMeasurement!;
+                                    if ((tap - sel.startOffset).distance <= 36.0) {
+                                      setState(() {
+                                        _isDraggingHandleA = true;
+                                        _showLoupe = true;
+                                        _loupeFocalPoint = sel.startOffset;
+                                        _loupeAccentColor = const Color(0xFF00E676);
+                                      });
+                                      return;
                                     }
-                                  : null,
-                              onPanUpdate: _overlayMode == OverlayDisplayMode.medidas
-                                  ? (details) {
-                                      final pos = details.localPosition;
-                                      if (_isDraggingHandleA && _selectedMeasurementId != null) {
-                                        final idx = _linearMeasurements.indexWhere((m) => m.id == _selectedMeasurementId);
-                                        if (idx != -1) {
-                                          setState(() {
-                                            _linearMeasurements[idx] = _linearMeasurements[idx].copyWith(startOffset: pos);
-                                            _loupeFocalPoint = pos;
-                                          });
-                                        }
-                                      } else if (_isDraggingHandleB && _selectedMeasurementId != null) {
-                                        final idx = _linearMeasurements.indexWhere((m) => m.id == _selectedMeasurementId);
-                                        if (idx != -1) {
-                                          setState(() {
-                                            _linearMeasurements[idx] = _linearMeasurements[idx].copyWith(endOffset: pos);
-                                            _loupeFocalPoint = pos;
-                                          });
-                                        }
-                                      } else if (_isGuidingOriginA) {
-                                        setState(() {
-                                          _loupeFocalPoint = pos;
-                                        });
-                                      } else if (_isGuidingDestinationB) {
-                                        setState(() {
-                                          _loupeFocalPoint = pos;
-                                          _guidedTargetB = pos;
-                                        });
-                                      }
+                                    if ((tap - sel.endOffset).distance <= 36.0) {
+                                      setState(() {
+                                        _isDraggingHandleB = true;
+                                        _showLoupe = true;
+                                        _loupeFocalPoint = sel.endOffset;
+                                        _loupeAccentColor = const Color(0xFF00E676);
+                                      });
+                                      return;
                                     }
-                                  : null,
-                              onPanEnd: _overlayMode == OverlayDisplayMode.medidas
-                                  ? (details) async {
-                                      if (_isDraggingHandleA || _isDraggingHandleB) {
-                                        setState(() {
-                                          _isDraggingHandleA = false;
-                                          _isDraggingHandleB = false;
-                                          _showLoupe = false;
-                                          _loupeFocalPoint = null;
-                                        });
-                                        HapticFeedback.lightImpact();
-                                        return;
-                                      }
+                                  }
 
-                                      if (_isGuidingOriginA) {
-                                        // Fijar el Punto A (Origen)
-                                        final fixedA = _loupeFocalPoint;
-                                        setState(() {
-                                          _isGuidingOriginA = false;
-                                          _showLoupe = false;
-                                          _loupeFocalPoint = null;
-                                          _guidedOriginA = fixedA;
-                                        });
-                                        HapticFeedback.mediumImpact();
-                                        return;
-                                      }
+                                  // 2. Verificar si toca alguna otra cota existente
+                                  final hitIdx = _findHitMeasurementIndex(tap);
+                                  if (hitIdx != null) {
+                                    final hitM = _linearMeasurements[hitIdx];
+                                    final distA = (tap - hitM.startOffset).distance;
+                                    final distB = (tap - hitM.endOffset).distance;
+                                    if (distA <= 36.0) {
+                                      setState(() {
+                                        _selectedMeasurementId = hitM.id;
+                                        _isDraggingHandleA = true;
+                                        _showLoupe = true;
+                                        _loupeFocalPoint = hitM.startOffset;
+                                        _loupeAccentColor = const Color(0xFF00E676);
+                                      });
+                                      return;
+                                    } else if (distB <= 36.0) {
+                                      setState(() {
+                                        _selectedMeasurementId = hitM.id;
+                                        _isDraggingHandleB = true;
+                                        _showLoupe = true;
+                                        _loupeFocalPoint = hitM.endOffset;
+                                        _loupeAccentColor = const Color(0xFF00E676);
+                                      });
+                                      return;
+                                    } else {
+                                      setState(() {
+                                        _selectedMeasurementId = hitM.id;
+                                        _guidedOriginA = null;
+                                      });
+                                      return;
+                                    }
+                                  }
 
-                                      if (_isGuidingDestinationB && _guidedOriginA != null) {
-                                        final start = _guidedOriginA!;
-                                        final end = _guidedTargetB ?? _loupeFocalPoint;
-                                        setState(() {
-                                          _isGuidingDestinationB = false;
-                                          _showLoupe = false;
-                                          _loupeFocalPoint = null;
-                                          _guidedOriginA = null;
-                                          _guidedTargetB = null;
-                                        });
-                                        HapticFeedback.mediumImpact();
+                                  // 3. Flujo guiado con Lupa y Retícula:
+                                  if (_guidedOriginA == null) {
+                                    // PASO 1: Iniciar guiado del Origen (A)
+                                    setState(() {
+                                      _selectedMeasurementId = null;
+                                      _isGuidingOriginA = true;
+                                      _showLoupe = true;
+                                      _loupeFocalPoint = tap;
+                                      _loupeAccentColor = const Color(0xFF00E676);
+                                    });
+                                  } else {
+                                    // PASO 2: Iniciar guiado del Destino (B) con cota elástica desde A
+                                    setState(() {
+                                      _selectedMeasurementId = null;
+                                      _isGuidingDestinationB = true;
+                                      _showLoupe = true;
+                                      _loupeFocalPoint = tap;
+                                      _guidedTargetB = tap;
+                                      _loupeAccentColor = const Color(0xFF38BDF8);
+                                    });
+                                  }
+                                }
+                              },
+                              onPanUpdate: (details) {
+                                final pos = details.localPosition;
+                                if (_overlayMode == OverlayDisplayMode.pines) {
+                                  if (_activeDraggingPinId != null) {
+                                    final idx = _placedStickers.indexWhere(
+                                      (s) => s.id == _activeDraggingPinId,
+                                    );
+                                    if (idx != -1) {
+                                      setState(() {
+                                        _placedStickers[idx].position = pos;
+                                      });
+                                    }
+                                  }
+                                  return;
+                                }
+                                if (_overlayMode == OverlayDisplayMode.medidas) {
+                                  if (_isDraggingHandleA && _selectedMeasurementId != null) {
+                                    final idx = _linearMeasurements.indexWhere((m) => m.id == _selectedMeasurementId);
+                                    if (idx != -1) {
+                                      setState(() {
+                                        _linearMeasurements[idx] = _linearMeasurements[idx].copyWith(startOffset: pos);
+                                        _loupeFocalPoint = pos;
+                                      });
+                                    }
+                                  } else if (_isDraggingHandleB && _selectedMeasurementId != null) {
+                                    final idx = _linearMeasurements.indexWhere((m) => m.id == _selectedMeasurementId);
+                                    if (idx != -1) {
+                                      setState(() {
+                                        _linearMeasurements[idx] = _linearMeasurements[idx].copyWith(endOffset: pos);
+                                        _loupeFocalPoint = pos;
+                                      });
+                                    }
+                                  } else if (_isGuidingOriginA) {
+                                    setState(() {
+                                      _loupeFocalPoint = pos;
+                                    });
+                                  } else if (_isGuidingDestinationB) {
+                                    setState(() {
+                                      _loupeFocalPoint = pos;
+                                      _guidedTargetB = pos;
+                                    });
+                                  }
+                                }
+                              },
+                              onPanEnd: (details) async {
+                                if (_overlayMode == OverlayDisplayMode.pines) {
+                                  if (_activeDraggingPinId != null) {
+                                    setState(() => _activeDraggingPinId = null);
+                                    HapticFeedback.lightImpact();
+                                  }
+                                  return;
+                                }
+                                if (_overlayMode == OverlayDisplayMode.medidas) {
+                                  if (_isDraggingHandleA || _isDraggingHandleB) {
+                                    setState(() {
+                                      _isDraggingHandleA = false;
+                                      _isDraggingHandleB = false;
+                                      _showLoupe = false;
+                                      _loupeFocalPoint = null;
+                                    });
+                                    HapticFeedback.lightImpact();
+                                    return;
+                                  }
 
-                                        if (end != null) {
-                                          final dx = end.dx - start.dx;
-                                          final dy = end.dy - start.dy;
-                                          final distance = math.sqrt(dx * dx + dy * dy);
-                                          if (distance > 15) {
-                                            final result = await showDialog<MeasurementModalResult>(
-                                              context: context,
-                                              builder: (ctx) => MeasurementCaptureModal(
-                                                start: start,
-                                                end: end,
-                                                contextualConduits: _getContextualConduitMaterials(),
-                                                voiceService: _voiceService,
-                                                clasificacion: widget.project.clasificacion,
-                                                allAvailableMaterials: _catalogs['materiales'],
+                                  if (_isGuidingOriginA) {
+                                    // Fijar el Punto A (Origen)
+                                    final fixedA = _loupeFocalPoint;
+                                    setState(() {
+                                      _isGuidingOriginA = false;
+                                      _showLoupe = false;
+                                      _loupeFocalPoint = null;
+                                      _guidedOriginA = fixedA;
+                                    });
+                                    HapticFeedback.mediumImpact();
+                                    return;
+                                  }
+
+                                  if (_isGuidingDestinationB && _guidedOriginA != null) {
+                                    final start = _guidedOriginA!;
+                                    final end = _guidedTargetB ?? _loupeFocalPoint;
+                                    setState(() {
+                                      _isGuidingDestinationB = false;
+                                      _showLoupe = false;
+                                      _loupeFocalPoint = null;
+                                      _guidedOriginA = null;
+                                      _guidedTargetB = null;
+                                    });
+                                    HapticFeedback.mediumImpact();
+
+                                    if (end != null) {
+                                      final dx = end.dx - start.dx;
+                                      final dy = end.dy - start.dy;
+                                      final distance = math.sqrt(dx * dx + dy * dy);
+                                      if (distance > 15) {
+                                        final result = await showDialog<MeasurementModalResult>(
+                                          context: context,
+                                          builder: (ctx) => MeasurementCaptureModal(
+                                            start: start,
+                                            end: end,
+                                            contextualConduits: _getContextualConduitMaterials(),
+                                            voiceService: _voiceService,
+                                            clasificacion: widget.project.clasificacion,
+                                            allAvailableMaterials: _catalogs['materiales'],
+                                          ),
+                                        );
+                                        if (result != null && result.action == MeasurementModalAction.saved && result.measurement != null) {
+                                          setState(() {
+                                            _linearMeasurements.add(result.measurement!);
+                                            _selectedMeasurementId = null; // Flecha limpia garantizada, sin lupas ni manijas
+                                          });
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  '✓ Cota registrada. Flecha técnica establecida.',
+                                                ),
+                                                backgroundColor: Color(0xFF10B981),
+                                                duration: Duration(seconds: 2),
                                               ),
                                             );
-                                            if (result != null && result.action == MeasurementModalAction.saved && result.measurement != null) {
-                                              setState(() {
-                                                _linearMeasurements.add(result.measurement!);
-                                                _selectedMeasurementId = null; // Flecha limpia garantizada, sin lupas ni manijas
-                                              });
-                                              if (mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      '✓ Cota registrada. Flecha técnica establecida.',
-                                                    ),
-                                                    backgroundColor: Color(0xFF10B981),
-                                                    duration: Duration(seconds: 2),
-                                                  ),
-                                                );
-                                              }
-                                            }
                                           }
                                         }
                                       }
                                     }
-                                  : null,
+                                  }
+                                }
+                              },
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [

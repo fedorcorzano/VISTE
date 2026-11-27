@@ -72,6 +72,10 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
   Offset? _loupeFocalPoint;
   String? _selectedMeasurementId;
   String? _activeDragHandle;
+  String? _activeDraggingPinId; // Pin en movimiento continuo sobre la foto
+  int _activeInfoTab = 0; // 0: Detalles, 1: Riesgos, 2: Mediciones
+  final TextEditingController _areaEditController = TextEditingController();
+  final TextEditingController _obsEditController = TextEditingController();
 
   // Control de exportación y leyenda no bloqueante
   bool _isExportingForSave = false;
@@ -101,6 +105,8 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
   @override
   void dispose() {
     _transformationController.dispose();
+    _areaEditController.dispose();
+    _obsEditController.dispose();
     super.dispose();
   }
 
@@ -138,6 +144,8 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
       _placedPins.addAll(record.placedPins.map((p) => p.copyWith()));
       _linearMeasurements.clear();
       _linearMeasurements.addAll(record.linearMeasurements.map((m) => m.copyWith()));
+      _areaEditController.text = record.areaSector;
+      _obsEditController.text = record.technicalObservation ?? '';
       _selectedMeasurementId = null;
       _isDrawingCota = false;
       _guidedOriginA = null;
@@ -254,6 +262,12 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
     final cleanPhotoBytes = currentRecord.cleanPngBytes ?? _currentImageBytes ?? currentRecord.baseImageBytes;
 
     final updatedRecord = currentRecord.copyWith(
+      areaSector: _areaEditController.text.trim().isEmpty
+          ? currentRecord.areaSector
+          : _areaEditController.text.trim(),
+      technicalObservation: _obsEditController.text.trim().isEmpty
+          ? currentRecord.technicalObservation
+          : _obsEditController.text.trim(),
       cleanPngBytes: cleanPhotoBytes,
       pngBytes: finalPngBytes,
       clientPngBytes: clientPngBytes ?? (_placedPins.any((p) => p.sticker.category == StickerCategory.peligros) ? null : cleanPhotoBytes),
@@ -365,6 +379,19 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
     return sessionUsage + baseScore;
   }
 
+  PlacedSticker? _findNearestPin(Offset tapPos, {double maxDistance = 30.0}) {
+    PlacedSticker? closest;
+    double minDistance = maxDistance;
+    for (final pin in _placedPins) {
+      final dist = (tapPos - pin.position).distance;
+      if (dist < minDistance) {
+        minDistance = dist;
+        closest = pin;
+      }
+    }
+    return closest;
+  }
+
   LinearMeasurement? _findNearestCota(Offset tapPos, {double maxDistance = 24.0}) {
     LinearMeasurement? closest;
     double minDistance = maxDistance;
@@ -441,7 +468,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -478,10 +505,10 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                     // Cabecera del modal
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.1),
+                            color: Color(0xFFE2E8F0),
                           ),
                         ),
                       ),
@@ -493,7 +520,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                                 : (category == StickerCategory.materiales
                                     ? Icons.hardware
                                     : Icons.foundation),
-                            color: themeColor,
+                            color: const Color(0xFF0066FF),
                             size: 22,
                           ),
                           const SizedBox(width: 10),
@@ -503,14 +530,14 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                                   ? 'Cambiar $categoryName'
                                   : 'Agregar Pin de $categoryName',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: Color(0xFF0F172A),
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close, color: Colors.white54),
+                            icon: const Icon(Icons.close, color: Color(0xFF64748B)),
                             onPressed: () => Navigator.pop(ctx),
                           ),
                         ],
@@ -522,18 +549,18 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       child: TextField(
                         controller: searchController,
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        style: const TextStyle(color: Color(0xFF0F172A), fontSize: 13),
                         onChanged: (_) => setModalState(() {}),
                         decoration: InputDecoration(
                           hintText: 'Buscar o dictar por voz $categoryName...',
-                          hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
-                          prefixIcon: const Icon(Icons.search, color: Color(0xFF38BDF8), size: 18),
+                          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                          prefixIcon: const Icon(Icons.search, color: Color(0xFF0066FF), size: 18),
                           suffixIcon: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (searchController.text.isNotEmpty)
                                 IconButton(
-                                  icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
+                                  icon: const Icon(Icons.clear, color: Color(0xFF64748B), size: 18),
                                   onPressed: () {
                                     searchController.clear();
                                     setModalState(() {});
@@ -545,15 +572,24 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                                 onChanged: () => setModalState(() {}),
                                 tooltip: 'Dictar nombre de $categoryName',
                                 iconSize: 18,
+                                inactiveColor: const Color(0xFF0066FF),
                               ),
                             ],
                           ),
                           filled: true,
-                          fillColor: const Color(0xFF0F172A),
+                          fillColor: const Color(0xFFF8FAFC),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide.none,
+                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFF0066FF), width: 1.5),
                           ),
                         ),
                       ),
@@ -566,11 +602,11 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.search_off, color: Colors.white38, size: 40),
+                                  const Icon(Icons.search_off, color: Color(0xFF94A3B8), size: 40),
                                   const SizedBox(height: 8),
                                   Text(
                                     'No se encontró "$query"',
-                                    style: const TextStyle(color: Colors.white54, fontSize: 13),
+                                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
                                   ),
                                 ],
                               ),
@@ -593,7 +629,9 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                                   item,
                                   category,
                                   size: 15,
-                                  color: isHighIncidence ? const Color(0xFFFBBF24) : themeColor,
+                                  color: isHighIncidence
+                                      ? const Color(0xFFB45309)
+                                      : const Color(0xFF0066FF),
                                 );
 
                                 return InkWell(
@@ -621,14 +659,14 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: isHighIncidence
-                                          ? const Color(0xFFFBBF24).withValues(alpha: 0.15)
-                                          : const Color(0xFF334155),
+                                          ? const Color(0xFFFEF3C7)
+                                          : const Color(0xFFF8FAFC),
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
                                         color: isHighIncidence
-                                            ? const Color(0xFFFBBF24)
-                                            : themeColor.withValues(alpha: 0.4),
-                                        width: isHighIncidence ? 1.4 : 0.8,
+                                            ? const Color(0xFFD97706)
+                                            : const Color(0xFFCBD5E1),
+                                        width: isHighIncidence ? 1.4 : 1.0,
                                       ),
                                     ),
                                     child: Row(
@@ -639,7 +677,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                                           const Text(
                                             '★ ',
                                             style: TextStyle(
-                                              color: Color(0xFFFBBF24),
+                                              color: Color(0xFFB45309),
                                               fontSize: 10,
                                               fontWeight: FontWeight.w900,
                                             ),
@@ -648,7 +686,9 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                                           child: Text(
                                             item,
                                             style: TextStyle(
-                                              color: isHighIncidence ? const Color(0xFFFDE68A) : Colors.white,
+                                              color: isHighIncidence
+                                                  ? const Color(0xFF78350F)
+                                                  : const Color(0xFF0F172A),
                                               fontSize: 10.5,
                                               fontWeight: isHighIncidence ? FontWeight.bold : FontWeight.w600,
                                             ),
@@ -705,7 +745,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) {
         return SafeArea(
@@ -721,7 +761,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                       pin.sticker.title,
                       pin.sticker.category,
                       size: 26,
-                      color: _getCategoryColor(pin.sticker.category),
+                      color: const Color(0xFF0066FF),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -730,15 +770,15 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                         children: [
                           Text(
                             '$categoryName #$catNum',
-                            style: TextStyle(
-                              color: _getCategoryColor(pin.sticker.category),
+                            style: const TextStyle(
+                              color: Color(0xFF0066FF),
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
                             pin.sticker.title,
-                            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                            style: const TextStyle(color: Color(0xFF0F172A), fontSize: 15, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -746,7 +786,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                      icon: const Icon(Icons.close, color: Color(0xFF64748B), size: 18),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -763,7 +803,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                         icon: const Icon(Icons.edit, size: 18),
                         label: const Text('Editar', style: TextStyle(fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
+                          backgroundColor: const Color(0xFF0066FF),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -811,7 +851,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
   void _showCotaContextMenu(LinearMeasurement m) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) {
         return SafeArea(
@@ -823,7 +863,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.straighten, color: Color(0xFFE3A51A), size: 24),
+                    const Icon(Icons.straighten, color: Color(0xFF0066FF), size: 24),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -831,22 +871,22 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                         children: [
                           const Text(
                             'Cota de Medida',
-                            style: TextStyle(color: Color(0xFFE3A51A), fontSize: 11, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: Color(0xFF0066FF), fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                           Text(
                             m.labelDistanceOnly,
-                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            style: const TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                           if (m.esMetradoMaterial && m.material.isNotEmpty && m.material != 'Solo Medida')
                             Text(
                               '📦 ${m.material}',
-                              style: const TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.w600),
+                              style: const TextStyle(color: Color(0xFF059669), fontSize: 11, fontWeight: FontWeight.w600),
                             ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                      icon: const Icon(Icons.close, color: Color(0xFF64748B), size: 18),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -863,7 +903,7 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                         icon: const Icon(Icons.edit, size: 18),
                         label: const Text('Editar', style: TextStyle(fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
+                          backgroundColor: const Color(0xFF0066FF),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1232,89 +1272,49 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activePhoto = _sessionModel.photos.isNotEmpty ? _sessionModel.photos[_selectedPhotoIndex] : null;
+    final activePhoto = _sessionModel.photos.isNotEmpty
+        ? _sessionModel.photos[_selectedPhotoIndex]
+        : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: const Color(0xFF0A2E5C),
         foregroundColor: Colors.white,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.architecture, color: Color(0xFF10B981), size: 17),
-                const SizedBox(width: 6),
-                const Flexible(
-                  child: Text(
-                    'Análisis y Marcación',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsets.only(left: 4.0, right: 12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _sessionModel.project.proyecto.isEmpty
+                    ? 'VIGILARTE'
+                    : _sessionModel.project.proyecto,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '${_selectedPhotoIndex + 1}/${_sessionModel.photos.length}',
-                    style: const TextStyle(
-                      color: Color(0xFF38BDF8),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+              ),
+              Text(
+                _sessionModel.project.contacto.isEmpty
+                    ? 'Relevamiento en sitio'
+                    : 'Relevamiento en sitio • ${_sessionModel.project.contacto}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF93C5FD),
+                  fontSize: 11.5,
                 ),
-              ],
-            ),
-            Text(
-              '${_sessionModel.project.proyecto} • ${_sessionModel.project.clasificacion}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 11),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              _showLegendPreview ? Icons.subtitles : Icons.subtitles_off_outlined,
-              color: _showLegendPreview ? const Color(0xFF38BDF8) : Colors.white54,
-            ),
-            tooltip: _showLegendPreview ? 'Ocultar pie de página / leyenda' : 'Mostrar pie de página / leyenda',
-            onPressed: () => setState(() => _showLegendPreview = !_showLegendPreview),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9.0, horizontal: 4.0),
-            child: ElevatedButton(
-              onPressed: _runSsomaAiAnalysis,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE3A51A),
-                foregroundColor: const Color(0xFF001F2F),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                visualDensity: VisualDensity.compact,
-                elevation: 2,
-              ),
-              child: const Text(
-                'SSOMA IA',
-                style: TextStyle(
-                  color: Color(0xFF001F2F),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 11,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
       ),
       body: SafeArea(
         child: _isProcessing
@@ -1322,26 +1322,60 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircularProgressIndicator(color: Color(0xFF10B981)),
+                    CircularProgressIndicator(color: Color(0xFF0066FF)),
                     SizedBox(height: 16),
-                    Text('Guardando y actualizando análisis...', style: TextStyle(color: Colors.white70)),
+                    Text(
+                      'Guardando y actualizando análisis...',
+                      style: TextStyle(color: Color(0xFF1E293B)),
+                    ),
                   ],
                 ),
               )
             : Column(
                 children: [
-                  // 1. Carrusel superior de fotos tomadas en campo
-                  _buildPhotoFilmstripCarousel(),
+                  // 1. Barra de pasos superior: (✓) Fotos - (2) Información - (3) Resumen - (4) Guardar
+                  _buildDeskStepperBar(),
 
-                  // 2. Información del sector activo y selector de modo (Pines vs Cotas)
-                  _buildSubHeader(activePhoto),
+                  // 2. Barra de controles encima de la fotografía:
+                  // [📷 Foto X de Y v] | [📅 Ambiente v] | [⛶]
+                  _buildTopPhotoSelectorBar(activePhoto),
 
-                  // 3. Lienzo interactivo de la foto activa
+                  // 3. Lienzo interactivo de la foto activa en tarjeta redondeada
                   Expanded(
-                    child: _buildPhotoCanvas(),
+                    flex: 5,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _buildPhotoCanvas(),
+                      ),
+                    ),
                   ),
 
-                  // 4. Barra de herramientas de gabinete y botón de avance
+                  // 4. Carrusel de miniaturas debajo de la foto con flechas < > y checks
+                  _buildPhotoFilmstripCarousel(),
+
+                  // 5. Panel de pestañas: (i) Detalles | (▲) Riesgos | (📏) Mediciones
+                  Expanded(
+                    flex: 4,
+                    child: _buildBottomInfoTabsCard(activePhoto),
+                  ),
+
+                  // 6. Barra inferior de botones: [💾 Guardar] [↩ Volver] [➔ Siguiente]
                   _buildDeskToolbar(),
                 ],
               ),
@@ -1350,144 +1384,1077 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
   }
 
   // ============================================================================
-  // WIDGETS DE SOPORTE GABINETE
+  // WIDGETS DE SOPORTE GABINETE (DISEÑO IMAGEN 2)
   // ============================================================================
 
-  Widget _buildPhotoFilmstripCarousel() {
-    return Container(
-      height: 78,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      color: const Color(0xFF1E293B),
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: _sessionModel.photos.length,
-        itemBuilder: (context, idx) {
-          final isSelected = idx == _selectedPhotoIndex;
-          final photo = _sessionModel.photos[idx];
+  /// 1. Barra de pasos superior: (✓) Fotos - (2) Información - (3) Resumen - (4) Guardar
+  Widget _buildDeskStepperBar() {
+    final steps = [
+      {'num': 1, 'label': 'Fotos'},
+      {'num': 2, 'label': 'Información'},
+      {'num': 3, 'label': 'Resumen'},
+      {'num': 4, 'label': 'Guardar'},
+    ];
 
-          return GestureDetector(
-            onTap: () async {
-              if (idx != _selectedPhotoIndex) {
-                await _saveActivePhotoChanges();
-                _loadPhotoData(idx);
-              }
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 68,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isSelected ? const Color(0xFF38BDF8) : Colors.white24,
-                  width: isSelected ? 2.5 : 1.0,
-                ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : null,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+      child: Row(
+        children: [
+          for (int i = 0; i < steps.length; i++) ...[
+            GestureDetector(
+              onTap: () async {
+                final stepNum = steps[i]['num'] as int;
+                if (stepNum == 1) {
+                  await _saveActivePhotoChanges();
+                  if (mounted) Navigator.pop(context);
+                } else if (stepNum >= 3) {
+                  await _goToReportsAndSstControl();
+                }
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  photo.pngBytes.isNotEmpty
-                      ? Image.memory(photo.pngBytes, fit: BoxFit.cover)
-                      : const Center(child: Icon(Icons.image, size: 24, color: Colors.white24)),
                   Container(
+                    width: 24,
+                    height: 24,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.transparent, Colors.black.withValues(alpha: 0.7)],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
+                      shape: BoxShape.circle,
+                      color: (i + 1) <= 2
+                          ? const Color(0xFF0066FF)
+                          : const Color(0xFFD1D5DB),
+                    ),
+                    child: Center(
+                      child: (i + 1) < 2
+                          ? const Icon(Icons.check, color: Colors.white, size: 14)
+                          : Text(
+                              '${steps[i]['num']}',
+                              style: TextStyle(
+                                color: (i + 1) <= 2
+                                    ? Colors.white
+                                    : const Color(0xFF4B5563),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11.5,
+                              ),
+                            ),
                     ),
                   ),
-                  Positioned(
-                    bottom: 2,
-                    left: 4,
-                    right: 4,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '#${photo.photoNumber}',
-                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                        ),
-                        if (photo.linearMeasurements.isNotEmpty)
-                          const Icon(Icons.straighten, color: Color(0xFFE3A51A), size: 10),
-                      ],
+                  const SizedBox(height: 3),
+                  Text(
+                    steps[i]['label'] as String,
+                    style: TextStyle(
+                      color: (i + 1) <= 2
+                          ? const Color(0xFF0066FF)
+                          : const Color(0xFF6B7280),
+                      fontSize: 10.5,
+                      fontWeight: (i + 1) == 2 ? FontWeight.bold : FontWeight.w500,
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        },
+            if (i < steps.length - 1)
+              Expanded(
+                child: Container(
+                  height: 2,
+                  margin: const EdgeInsets.only(bottom: 14, left: 4, right: 4),
+                  color: (i + 1) < 2
+                      ? const Color(0xFF0066FF)
+                      : const Color(0xFFD1D5DB),
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildSubHeader(SessionEvidenceRecord? photo) {
+  /// 2. Barra de controles encima de la fotografía (Imagen 2):
+  /// [📷 Foto X de Y v] | [📅 Ambiente v] | [⛶]
+  Widget _buildTopPhotoSelectorBar(SessionEvidenceRecord? photo) {
+    final total = _sessionModel.photos.isEmpty ? 1 : _sessionModel.photos.length;
+    final current = _sessionModel.photos.isEmpty ? 1 : _selectedPhotoIndex + 1;
+    final currentArea = _areaEditController.text.trim().isNotEmpty
+        ? _areaEditController.text.trim()
+        : (photo?.areaSector ?? 'Ambiente #$current');
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: const Color(0xFF0F172A),
+      color: const Color(0xFFF8FAFC),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
       child: Row(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  photo?.areaSector ?? 'Foto #${_selectedPhotoIndex + 1}',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          // Selector: [📷 Foto X de Y v]
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              if (_sessionModel.photos.length <= 1) return;
+              showModalBottomSheet(
+                context: context,
+                backgroundColor: Colors.white,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
                 ),
-                Text(
-                  '${_placedPins.length} pines • ${_linearMeasurements.length} cotas',
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                builder: (ctx) => SafeArea(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _sessionModel.photos.length,
+                    itemBuilder: (c, idx) {
+                      final p = _sessionModel.photos[idx];
+                      final isSel = idx == _selectedPhotoIndex;
+                      return ListTile(
+                        leading: Icon(
+                          Icons.photo_camera_rounded,
+                          color: isSel
+                              ? const Color(0xFF0066FF)
+                              : const Color(0xFF64748B),
+                        ),
+                        title: Text(
+                          'Foto ${idx + 1} de ${_sessionModel.photos.length} • ${p.areaSector}',
+                          style: TextStyle(
+                            fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        trailing: isSel
+                            ? const Icon(Icons.check_circle, color: Color(0xFF0066FF))
+                            : null,
+                        onTap: () async {
+                          Navigator.pop(ctx);
+                          if (idx != _selectedPhotoIndex) {
+                            await _saveActivePhotoChanges();
+                            _loadPhotoData(idx);
+                          }
+                        },
+                      );
+                    },
+                  ),
                 ),
-              ],
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.camera_alt_rounded,
+                    color: Color(0xFF1E3A8A),
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Foto $current de $total',
+                    style: const TextStyle(
+                      color: Color(0xFF1E293B),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: Color(0xFF475569),
+                    size: 16,
+                  ),
+                ],
+              ),
             ),
           ),
-          // Modo exclusivo: Pines vs Cotas
-          SegmentedButton<DeskDisplayMode>(
-            segments: const [
-              ButtonSegment(
-                value: DeskDisplayMode.pines,
-                icon: Icon(Icons.pin_drop, size: 16),
-                label: Text('Pines', style: TextStyle(fontSize: 11)),
+          const SizedBox(width: 8),
+
+          // Selector / Editor de Ambiente: [📅 Sótano 2 v]
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: _showEditAreaDialog,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF3B82F6), width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.domain_rounded,
+                      color: Color(0xFF0066FF),
+                      size: 16,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        currentArea,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Color(0xFF0F172A),
+                      size: 18,
+                    ),
+                  ],
+                ),
               ),
-              ButtonSegment(
-                value: DeskDisplayMode.medidas,
-                icon: Icon(Icons.straighten, size: 16),
-                label: Text('Cotas', style: TextStyle(fontSize: 11)),
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // Botón Pantalla Completa: [⛶]
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: _openFullScreenDeskPhoto,
+            child: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFBFDBFE)),
               ),
-            ],
-            selected: {_displayMode},
-            onSelectionChanged: (val) {
-              setState(() => _displayMode = val.first);
-            },
-            style: ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              backgroundColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected)) {
-                  return const Color(0xFF0284C7);
-                }
-                return const Color(0xFF1E293B);
-              }),
-              foregroundColor: const WidgetStatePropertyAll(Colors.white),
+              child: const Icon(
+                Icons.fullscreen_rounded,
+                color: Color(0xFF1E3A8A),
+                size: 20,
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  void _openFullScreenDeskPhoto() {
+    if (_currentImageBytes == null) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 5.0,
+                child: Image.memory(_currentImageBytes!, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 36,
+              right: 16,
+              child: IconButton(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.fullscreen_exit, color: Colors.white, size: 30),
+                style: IconButton.styleFrom(backgroundColor: Colors.black54),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditAreaDialog() {
+    final commonAreas = [
+      'Sótano 1',
+      'Sótano 2',
+      'Sala de Servidores / Data Center',
+      'Tablero General',
+      'Pasadizo Principal',
+      'Recepción / Ingreso',
+      'Almacén',
+      'Azotea / Techo',
+      'Planta de Producción',
+      'Oficinas Administrativas',
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Ambiente / Sector de la Fotografía',
+                style: TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _areaEditController,
+                autofocus: true,
+                style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'Ej. Sótano 2, Sala Eléctrica...',
+                  prefixIcon: const Icon(Icons.place, color: Color(0xFF0066FF)),
+                  suffixIcon: VoiceInputButton(
+                    controller: _areaEditController,
+                    voiceService: _voiceService,
+                    onChanged: () => setState(() {}),
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFF1F5F9),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                  ),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: commonAreas.map((area) {
+                  return ActionChip(
+                    backgroundColor: const Color(0xFFEFF6FF),
+                    label: Text(
+                      area,
+                      style: const TextStyle(
+                        color: Color(0xFF1E3A8A),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _areaEditController.text = area;
+                      });
+                      Navigator.pop(ctx);
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {});
+                  Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0066FF),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Confirmar Ambiente',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// 4. Carrusel horizontal de miniaturas DEBAJO de la fotografía con flechas (< >), números (1, 2, 3...) y checkmarks
+  Widget _buildPhotoFilmstripCarousel() {
+    return Container(
+      height: 82,
+      color: const Color(0xFFF8FAFC),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+      child: Row(
+        children: [
+          // Flecha izquierda (<)
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _selectedPhotoIndex > 0
+                ? () async {
+                    await _saveActivePhotoChanges();
+                    _loadPhotoData(_selectedPhotoIndex - 1);
+                  }
+                : null,
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE2E8F0),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.chevron_left_rounded,
+                color: _selectedPhotoIndex > 0
+                    ? const Color(0xFF0066FF)
+                    : const Color(0xFF94A3B8),
+                size: 22,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+
+          // Lista horizontal de miniaturas numeradas abajo
+          Expanded(
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _sessionModel.photos.length,
+              itemBuilder: (context, idx) {
+                final isSelected = idx == _selectedPhotoIndex;
+                final photo = _sessionModel.photos[idx];
+                final hasAnnotations =
+                    photo.placedPins.isNotEmpty || photo.linearMeasurements.isNotEmpty;
+
+                return GestureDetector(
+                  onTap: () async {
+                    if (idx != _selectedPhotoIndex) {
+                      await _saveActivePhotoChanges();
+                      _loadPhotoData(idx);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 54,
+                              height: 50,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? const Color(0xFF0066FF)
+                                      : const Color(0xFFCBD5E1),
+                                  width: isSelected ? 2.2 : 1.0,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: photo.pngBytes.isNotEmpty
+                                  ? Image.memory(photo.pngBytes, fit: BoxFit.cover)
+                                  : const ColoredBox(
+                                      color: Color(0xFFE2E8F0),
+                                      child: Icon(Icons.image, size: 20),
+                                    ),
+                            ),
+                            if (hasAnnotations || idx <= _selectedPhotoIndex)
+                              Positioned(
+                                top: -3,
+                                right: -3,
+                                child: Container(
+                                  width: 17,
+                                  height: 17,
+                                  decoration: BoxDecoration(
+                                    color: idx < _selectedPhotoIndex
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFF60A5FA),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 1.5),
+                                  ),
+                                  child: const Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                    size: 11,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFF0066FF)
+                                : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: Text(
+                              '${idx + 1}',
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF475569),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(width: 6),
+          // Flecha derecha (>)
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _selectedPhotoIndex < _sessionModel.photos.length - 1
+                ? () async {
+                    await _saveActivePhotoChanges();
+                    _loadPhotoData(_selectedPhotoIndex + 1);
+                  }
+                : null,
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE2E8F0),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                color: _selectedPhotoIndex < _sessionModel.photos.length - 1
+                    ? const Color(0xFF0066FF)
+                    : const Color(0xFF94A3B8),
+                size: 22,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 5. Tarjeta inferior con 3 pestañas idéntica a la Imagen 2:
+  /// [ (i) Detalles | (▲) Riesgos | (📏) Mediciones ]
+  Widget _buildBottomInfoTabsCard(SessionEvidenceRecord? photo) {
+    final peligrosList = _placedPins
+        .where((p) => p.sticker.category == StickerCategory.peligros)
+        .map((p) => p.sticker.title)
+        .toList();
+    final peligrosSummary =
+        peligrosList.isEmpty ? 'Sin peligros registrados' : peligrosList.join(', ');
+
+    final medidasSummary = _linearMeasurements.isEmpty
+        ? 'Sin medidas registradas'
+        : _linearMeasurements
+            .map((m) =>
+                '${m.labelDistanceOnly}${m.material.isNotEmpty && m.material != "Solo Medida" ? " (${m.material})" : ""}')
+            .join(', ');
+
+    final String currentArea = _areaEditController.text.trim().isNotEmpty
+        ? _areaEditController.text.trim()
+        : (photo?.areaSector ?? 'Ambiente #${_selectedPhotoIndex + 1}');
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Encabezado de 3 pestañas: Detalles | Riesgos | Mediciones
+          Container(
+            decoration: const BoxDecoration(
+              color: Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
+            ),
+            child: Row(
+              children: [
+                _buildInfoTabHeader(
+                  index: 0,
+                  icon: Icons.info_rounded,
+                  label: 'Detalles',
+                ),
+                _buildInfoTabHeader(
+                  index: 1,
+                  icon: Icons.warning_rounded,
+                  label: 'Riesgos',
+                ),
+                _buildInfoTabHeader(
+                  index: 2,
+                  icon: Icons.straighten_rounded,
+                  label: 'Mediciones',
+                ),
+              ],
+            ),
+          ),
+
+          // Contenido según la pestaña activa
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(10),
+              child: _activeInfoTab == 0
+                  ? _buildDetallesTabContent(currentArea, peligrosSummary, medidasSummary)
+                  : _activeInfoTab == 1
+                      ? _buildRiesgosTabContent()
+                      : _buildMedicionesTabContent(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoTabHeader({
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
+    final bool isSelected = _activeInfoTab == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _activeInfoTab = index;
+            if (index == 2) {
+              _displayMode = DeskDisplayMode.medidas;
+            } else {
+              _displayMode = DeskDisplayMode.pines;
+            }
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: isSelected ? const Color(0xFF0066FF) : Colors.transparent,
+                width: 2.5,
+              ),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isSelected
+                    ? const Color(0xFF0066FF)
+                    : const Color(0xFF475569),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: isSelected
+                      ? const Color(0xFF0066FF)
+                      : const Color(0xFF475569),
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Contenido de la pestaña "Detalles" en 2 columnas como en la Imagen 2
+  Widget _buildDetallesTabContent(
+    String currentArea,
+    String peligrosSummary,
+    String medidasSummary,
+  ) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Columna izquierda: Ambiente, Fecha, Descripción
+          Expanded(
+            flex: 6,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Ambiente con lápiz para editar
+                Row(
+                  children: [
+                    const Icon(Icons.location_on, color: Color(0xFF0066FF), size: 15),
+                    const SizedBox(width: 4),
+                    const Text(
+                      'Ambiente:',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _showEditAreaDialog,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  currentArea,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0F172A),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.edit,
+                                size: 12,
+                                color: Color(0xFF0066FF),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+
+                // Fecha
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_rounded,
+                      color: Color(0xFF0066FF),
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    const Text(
+                      'Fecha:',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _sessionModel.project.fecha,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+
+                // Descripción / Observación
+                const Row(
+                  children: [
+                    Icon(Icons.notes_rounded, color: Color(0xFF0066FF), size: 15),
+                    SizedBox(width: 4),
+                    Text(
+                      'Descripción:',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                  ),
+                  child: TextField(
+                    controller: _obsEditController,
+                    maxLines: 2,
+                    style: const TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 11,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Agregar descripción u observación técnica...',
+                      hintStyle: TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 10.5,
+                      ),
+                      border: InputBorder.none,
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Container(
+            width: 1,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            color: const Color(0xFFE2E8F0),
+          ),
+
+          // Columna derecha: Peligros y Medidas
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Peligros
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: Color(0xFFF59E0B),
+                      size: 15,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Peligros:',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                InkWell(
+                  onTap: () => _openAddPinSelector(StickerCategory.peligros),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      peligrosSummary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF78350F),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+
+                // Medidas
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.straighten_rounded,
+                      color: Color(0xFF0066FF),
+                      size: 15,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Medidas:',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                InkWell(
+                  onTap: () {
+                    setState(() {
+                      _displayMode = DeskDisplayMode.medidas;
+                      _isDrawingCota = true;
+                    });
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      medidasSummary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF1E3A8A),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Contenido de la pestaña "Riesgos" (Permite agregar o editar Pines de Estructuras, Materiales y Peligros)
+  Widget _buildRiesgosTabContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            _buildQuickAddButton(
+              label: '+ Estructura',
+              icon: Icons.foundation,
+              color: const Color(0xFF0284C7),
+              onTap: () => _openAddPinSelector(StickerCategory.estructuras),
+            ),
+            _buildQuickAddButton(
+              label: '+ Material ★',
+              icon: Icons.hardware,
+              color: const Color(0xFF059669),
+              onTap: () => _openAddPinSelector(StickerCategory.materiales),
+            ),
+            _buildQuickAddButton(
+              label: '+ Peligro SST',
+              icon: Icons.warning_amber_rounded,
+              color: const Color(0xFFD97706),
+              onTap: () => _openAddPinSelector(StickerCategory.peligros),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_placedPins.isEmpty)
+          const Text(
+            'Toca sobre la foto o usa los botones superiores para colocar pines.',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+          )
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _placedPins.map((pin) {
+              final catNum = _getCategoryPinNumber(pin);
+              return ActionChip(
+                backgroundColor: const Color(0xFFF1F5F9),
+                avatar: _buildPinBadgeWidget(pin.sticker.category, catNum),
+                label: Text(
+                  pin.sticker.title,
+                  style: const TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: () => _showPinOptionsModal(pin),
+              );
+            }).toList(),
+          ),
+      ],
+    );
+  }
+
+  /// Contenido de la pestaña "Mediciones" (Permite trazar y editar cotas)
+  Widget _buildMedicionesTabContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _buildQuickAddButton(
+              label: _isDrawingCota
+                  ? '✕ Cancelar Trazo'
+                  : '+ Trazar Nueva Medida',
+              icon: Icons.straighten,
+              color: const Color(0xFF0066FF),
+              onTap: () {
+                setState(() {
+                  _displayMode = DeskDisplayMode.medidas;
+                  _isDrawingCota = !_isDrawingCota;
+                  _guidedOriginA = null;
+                  _guidedTargetB = null;
+                  _isGuidingOriginA = false;
+                  _isGuidingDestinationB = false;
+                  _showLoupe = false;
+                });
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_linearMeasurements.isEmpty)
+          const Text(
+            'No hay mediciones en esta foto. Toca "+ Trazar Nueva Medida" para medir.',
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+          )
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _linearMeasurements.map((m) {
+              return ActionChip(
+                backgroundColor: const Color(0xFFEFF6FF),
+                avatar: const Icon(
+                  Icons.straighten,
+                  size: 14,
+                  color: Color(0xFF0066FF),
+                ),
+                label: Text(
+                  '${m.labelDistanceOnly} • ${m.material}',
+                  style: const TextStyle(
+                    color: Color(0xFF1E3A8A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: () => _showCotaContextMenu(m),
+              );
+            }).toList(),
+          ),
+      ],
     );
   }
 
@@ -1629,8 +2596,13 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
         Center(
           child: InteractiveViewer(
             transformationController: _transformationController,
-            panEnabled: !_isDrawingCota && _activeDragHandle == null && _currentScale > 1.05,
-            scaleEnabled: !_isDrawingCota && _activeDragHandle == null,
+            panEnabled: !_isDrawingCota &&
+                _activeDragHandle == null &&
+                _activeDraggingPinId == null &&
+                _currentScale > 1.05,
+            scaleEnabled: !_isDrawingCota &&
+                _activeDragHandle == null &&
+                _activeDraggingPinId == null,
             minScale: 1.0,
             maxScale: 5.0,
             onInteractionUpdate: (details) {
@@ -1824,8 +2796,22 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                               }
                             },
                             onScaleStart: (details) {
-                              if (details.pointerCount >= 2) return;
+                              if (details.pointerCount >= 2) {
+                                _activeDraggingPinId = null;
+                                return;
+                              }
                               final pos = details.localFocalPoint;
+                              if (!_isDrawingCota && _displayMode == DeskDisplayMode.pines) {
+                                final hitPin = _findNearestPin(pos, maxDistance: 30.0);
+                                if (hitPin != null) {
+                                  setState(() {
+                                    _activeDraggingPinId = hitPin.id;
+                                    _floatingPinMenuPos = null;
+                                  });
+                                  HapticFeedback.selectionClick();
+                                  return;
+                                }
+                              }
                               if (_isDrawingCota) {
                                 setState(() {
                                   _showLoupe = true;
@@ -1856,8 +2842,22 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                               }
                             },
                             onScaleUpdate: (details) {
-                              if (details.pointerCount >= 2) return;
+                              if (details.pointerCount >= 2) {
+                                _activeDraggingPinId = null;
+                                return;
+                              }
                               final pos = details.localFocalPoint;
+                              if (_activeDraggingPinId != null) {
+                                final pinIdx = _placedPins.indexWhere((p) => p.id == _activeDraggingPinId);
+                                if (pinIdx != -1) {
+                                  setState(() {
+                                    final newX = pos.dx.clamp(14.0, canvasSize.width - 14.0);
+                                    final newY = pos.dy.clamp(14.0, canvasSize.height - 34.0);
+                                    _placedPins[pinIdx].position = Offset(newX, newY);
+                                  });
+                                }
+                                return;
+                              }
                               if (_isDrawingCota) {
                                 setState(() {
                                   _loupeFocalPoint = pos;
@@ -1879,6 +2879,11 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                               }
                             },
                             onScaleEnd: (details) async {
+                              if (_activeDraggingPinId != null) {
+                                setState(() => _activeDraggingPinId = null);
+                                HapticFeedback.lightImpact();
+                                return;
+                              }
                               if (_activeDragHandle != null) {
                                 setState(() {
                                   _activeDragHandle = null;
@@ -1912,25 +2917,47 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                             final catNum = _getCategoryPinNumber(pin);
 
                             return Positioned(
-                              left: pin.position.dx - 18,
-                              top: pin.position.dy - 18,
+                              left: pin.position.dx - 22,
+                              top: pin.position.dy - 22,
                               child: GestureDetector(
                                 behavior: _displayMode == DeskDisplayMode.pines
                                     ? HitTestBehavior.opaque
                                     : HitTestBehavior.translucent,
+                                onPanStart: _displayMode == DeskDisplayMode.pines && !_isDrawingCota
+                                    ? (_) {
+                                        setState(() {
+                                          _activeDraggingPinId = pin.id;
+                                          _floatingPinMenuPos = null;
+                                        });
+                                        HapticFeedback.selectionClick();
+                                      }
+                                    : null,
                                 onPanUpdate: _displayMode == DeskDisplayMode.pines && !_isDrawingCota
                                     ? (details) {
                                         setState(() {
-                                          final newX = (pin.position.dx + details.delta.dx).clamp(16.0, canvasSize.width - 16.0);
-                                          final newY = (pin.position.dy + details.delta.dy).clamp(16.0, canvasSize.height - 52.0);
+                                          final newX = (pin.position.dx + details.delta.dx)
+                                              .clamp(14.0, canvasSize.width - 14.0);
+                                          final newY = (pin.position.dy + details.delta.dy)
+                                              .clamp(14.0, canvasSize.height - 34.0);
                                           pin.position = Offset(newX, newY);
                                         });
                                       }
                                     : null,
+                                onPanEnd: _displayMode == DeskDisplayMode.pines && !_isDrawingCota
+                                    ? (_) {
+                                        setState(() => _activeDraggingPinId = null);
+                                        HapticFeedback.lightImpact();
+                                      }
+                                    : null,
+                                onPanCancel: _displayMode == DeskDisplayMode.pines && !_isDrawingCota
+                                    ? () {
+                                        setState(() => _activeDraggingPinId = null);
+                                      }
+                                    : null,
                                 onTap: _isDrawingCota ? null : () => _showPinOptionsModal(pin),
                                 child: Container(
-                                  width: 36,
-                                  height: 36,
+                                  width: 44,
+                                  height: 44,
                                   alignment: Alignment.center,
                                   color: Colors.transparent,
                                   child: _buildPinBadgeWidget(pin.sticker.category, catNum),
@@ -1939,28 +2966,29 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
                             );
                           }),
 
-                        // Ficha técnica ultra-compacta dentro de la foto
-                        Positioned(
-                          top: 6,
-                          left: 6,
-                          child: IgnorePointer(
-                            ignoring: true,
-                            child: CompactPhotoInfoBadge(
-                              proyecto: _sessionModel.project.proyecto,
-                              contacto: _sessionModel.project.contacto,
-                              ambiente: activePhoto?.areaSector ?? 'Ambiente #${_selectedPhotoIndex + 1}',
-                              fecha: _sessionModel.project.fecha,
-                              photoNumber: _selectedPhotoIndex + 1,
+                        // Ficha técnica ultra-compacta y Leyenda Técnica se incluyen al exportar a PDF e imágenes
+                        if (_isExportingForSave)
+                          Positioned(
+                            top: 6,
+                            left: 6,
+                            child: IgnorePointer(
+                              ignoring: true,
+                              child: CompactPhotoInfoBadge(
+                                proyecto: _sessionModel.project.proyecto,
+                                contacto: _sessionModel.project.contacto,
+                                ambiente: activePhoto?.areaSector ?? 'Ambiente #${_selectedPhotoIndex + 1}',
+                                fecha: _sessionModel.project.fecha,
+                                photoNumber: _selectedPhotoIndex + 1,
+                              ),
                             ),
                           ),
-                        ),
 
-                        // 5. Leyenda Técnica Translúcida integrada dentro de la foto (excluyente: NUNCA en modo medidas)
-                        if (_exportMode != 'medidas' &&
-                            _showLegendPreview &&
+                        // 5. Leyenda Técnica Translúcida integrada dentro de la foto al exportar a PDF e imágenes
+                        if (_isExportingForSave &&
+                            _exportMode != 'medidas' &&
                             (_exportMode == 'sst'
                                 ? _placedPins.any((p) => p.sticker.category == StickerCategory.peligros)
-                                : (_displayMode == DeskDisplayMode.pines && _placedPins.isNotEmpty)))
+                                : (_placedPins.isNotEmpty || _linearMeasurements.isNotEmpty)))
                           Positioned(
                             bottom: 5,
                             left: 5,
@@ -2443,83 +3471,116 @@ class _DeskAnalysisScreenState extends State<DeskAnalysisScreen> {
     );
   }
 
+  /// 6. Barra inferior de 3 botones idéntica a la Imagen 2:
+  /// [💾 Guardar] [↩ Volver] [➔ Siguiente]
   Widget _buildDeskToolbar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      color: const Color(0xFFF8FAFC),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+      child: Row(
         children: [
-          // Fila 1: Botones según el modo activo
-          if (_displayMode == DeskDisplayMode.pines)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildQuickAddButton(
-                  label: '+ Estructura',
-                  icon: Icons.foundation,
-                  color: const Color(0xFF00B0FF),
-                  onTap: () => _openAddPinSelector(StickerCategory.estructuras),
+          // 1. Botón Guardar
+          Expanded(
+            flex: 4,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                setState(() => _isProcessing = true);
+                await _saveActivePhotoChanges();
+                if (!mounted) return;
+                setState(() => _isProcessing = false);
+                HapticFeedback.mediumImpact();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('💾 Cambios guardados exitosamente'),
+                    backgroundColor: Color(0xFF10B981),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              },
+              icon: const Icon(
+                Icons.save_rounded,
+                color: Color(0xFF0066FF),
+                size: 19,
+              ),
+              label: const Text(
+                'Guardar',
+                style: TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
                 ),
-                _buildQuickAddButton(
-                  label: '+ Material ★',
-                  icon: Icons.hardware,
-                  color: const Color(0xFF00E676),
-                  onTap: () => _openAddPinSelector(StickerCategory.materiales),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF334155), width: 1.1),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                _buildQuickAddButton(
-                  label: '+ Peligro SST',
-                  icon: Icons.warning_amber_rounded,
-                  color: const Color(0xFFFBBF24),
-                  onTap: () => _openAddPinSelector(StickerCategory.peligros),
-                ),
-              ],
-            )
-          else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _buildQuickAddButton(
-                  label: _isDrawingCota ? '✕ Cancelar Trazo' : '+ Trazar Cota de Medida',
-                  icon: Icons.straighten,
-                  color: const Color(0xFFE3A51A),
-                  onTap: () {
-                    setState(() {
-                      _isDrawingCota = !_isDrawingCota;
-                      _guidedOriginA = null;
-                      _guidedTargetB = null;
-                      _isGuidingOriginA = false;
-                      _isGuidingDestinationB = false;
-                      _showLoupe = false;
-                    });
-                  },
-                ),
-              ],
+              ),
             ),
-          const SizedBox(height: 12),
+          ),
+          const SizedBox(width: 8),
 
-          // Fila 2: Botón de Avance a Pantalla 5
-          SizedBox(
-            width: double.infinity,
+          // 2. Botón Volver
+          Expanded(
+            flex: 3,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                await _saveActivePhotoChanges();
+                if (mounted) Navigator.pop(context);
+              },
+              icon: const Icon(
+                Icons.undo_rounded,
+                color: Color(0xFF0066FF),
+                size: 19,
+              ),
+              label: const Text(
+                'Volver',
+                style: TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF334155), width: 1.1),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // 3. Botón Siguiente
+          Expanded(
+            flex: 4,
             child: ElevatedButton.icon(
               onPressed: _goToReportsAndSstControl,
-              icon: const Icon(Icons.assignment_turned_in, color: Colors.white, size: 20),
+              icon: const Icon(
+                Icons.arrow_forward_rounded,
+                color: Colors.white,
+                size: 19,
+              ),
               label: const Text(
-                'Generar Reportes y Control SST ➔',
+                'Siguiente',
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
-                  fontSize: 14,
+                  fontSize: 13.5,
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF10B981),
-                elevation: 4,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                backgroundColor: const Color(0xFF0066FF),
+                foregroundColor: Colors.white,
+                elevation: 2,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),

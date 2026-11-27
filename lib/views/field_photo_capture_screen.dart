@@ -100,6 +100,9 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
   Offset? _loupeFocalPoint;
   String? _selectedMeasurementId;
   String? _activeDragHandle; // 'A' o 'B' para reubicar puntas de cota
+  String? _activeDraggingPinId; // Pin en movimiento continuo sobre la foto
+  String? _selectedPinId; // Pin seleccionado para eliminar
+  final List<String> _undoActions = []; // Pila de acciones ('pin:<id>' o 'cota:<id>') para Deshacer
   Offset? _floatingPinMenuPos; // Posición de menú flotante contextual de pines al tocar la foto
   bool _showLegendPreview = true;
   bool _isExportingForSave = false;
@@ -327,6 +330,8 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
       _guidedOriginA = null;
       _guidedTargetB = null;
       _selectedMeasurementId = null;
+      _selectedPinId = null;
+      _undoActions.clear();
       _floatingPinMenuPos = null;
       _isProcessing = false;
       _resetZoom();
@@ -537,7 +542,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) {
         return SafeArea(
@@ -562,15 +567,15 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                         children: [
                           Text(
                             '$categoryName #$catNum',
-                            style: TextStyle(
-                              color: _getCategoryColor(pin.sticker.category),
+                            style: const TextStyle(
+                              color: Color(0xFF0066FF),
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
                             pin.sticker.title,
-                            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                            style: const TextStyle(color: Color(0xFF0F172A), fontSize: 15, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -578,7 +583,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                      icon: const Icon(Icons.close, color: Color(0xFF64748B), size: 18),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -596,7 +601,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                         icon: const Icon(Icons.swap_horiz, size: 18),
                         label: const Text('Cambiar', style: TextStyle(fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
+                          backgroundColor: const Color(0xFF0066FF),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -645,7 +650,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
   void _openPinCategorySelector({PlacedSticker? existingPin, Offset? tapPosition}) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -656,34 +661,37 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.add_location_alt, color: Color(0xFF38BDF8), size: 20),
+                  const Icon(Icons.add_location_alt, color: Color(0xFF0066FF), size: 22),
                   const SizedBox(width: 8),
                   Text(
                     existingPin != null ? 'Cambiar Pin por Categoría' : 'Seleccionar Tipo de Pin',
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
               // 1. Estructura (Viga H, Concreto, Teja)
               ListTile(
-                tileColor: const Color(0xFF0F172A),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                tileColor: const Color(0xFFF8FAFC),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
                 leading: Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00B0FF).withValues(alpha: 0.2),
+                    color: const Color(0xFFE0F2FE),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF00B0FF), width: 1.2),
+                    border: Border.all(color: const Color(0xFF0284C7), width: 1.2),
                   ),
                   child: const Center(
-                    child: TechnicalStructureIconWidget(name: 'fierro', size: 20, color: Color(0xFF00B0FF)),
+                    child: TechnicalStructureIconWidget(name: 'fierro', size: 20, color: Color(0xFF0284C7)),
                   ),
                 ),
-                title: const Text('Estructura', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                subtitle: const Text('Fierro (H-Beam), Concreto, Teja, Drywall, etc.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+                title: const Text('Estructura', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold)),
+                subtitle: const Text('Fierro (H-Beam), Concreto, Teja, Drywall, etc.', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF64748B)),
                 onTap: () {
                   Navigator.pop(ctx);
                   _openItemsGridForCategory(StickerCategory.estructuras, existingPin: existingPin, initialPosition: tapPosition);
@@ -692,23 +700,26 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
               const SizedBox(height: 8),
               // 2. Material
               ListTile(
-                tileColor: const Color(0xFF0F172A),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                tileColor: const Color(0xFFF8FAFC),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
                 leading: Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00E676).withValues(alpha: 0.2),
+                    color: const Color(0xFFD1FAE5),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF00E676), width: 1.2),
+                    border: Border.all(color: const Color(0xFF059669), width: 1.2),
                   ),
                   child: const Center(
-                    child: TechnicalStructureIconWidget(name: 'tubo emt', category: StickerCategory.materiales, size: 20, color: Color(0xFF00E676)),
+                    child: TechnicalStructureIconWidget(name: 'tubo emt', category: StickerCategory.materiales, size: 20, color: Color(0xFF059669)),
                   ),
                 ),
-                title: const Text('Material de Canalización', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                subtitle: const Text('Tubo EMT, IMC, PVC SAP/SEL, Canaleta, etc.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+                title: const Text('Material de Canalización', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold)),
+                subtitle: const Text('Tubo EMT, IMC, PVC SAP/SEL, Canaleta, etc.', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF64748B)),
                 onTap: () {
                   Navigator.pop(ctx);
                   _openItemsGridForCategory(StickerCategory.materiales, existingPin: existingPin, initialPosition: tapPosition);
@@ -717,23 +728,26 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
               const SizedBox(height: 8),
               // 3. Peligro SST
               ListTile(
-                tileColor: const Color(0xFF0F172A),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                tileColor: const Color(0xFFF8FAFC),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
                 leading: Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFD600).withValues(alpha: 0.2),
+                    color: const Color(0xFFFEF3C7),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFFD600), width: 1.2),
+                    border: Border.all(color: const Color(0xFFD97706), width: 1.2),
                   ),
                   child: const Center(
-                    child: Icon(Icons.warning_amber_rounded, color: Color(0xFFFFD600), size: 22),
+                    child: Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 22),
                   ),
                 ),
-                title: const Text('Peligro SST / SSOMA', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                subtitle: const Text('Riesgo eléctrico, trabajos en altura, etc.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+                title: const Text('Peligro SST / SSOMA', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold)),
+                subtitle: const Text('Riesgo eléctrico, trabajos en altura, etc.', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF64748B)),
                 onTap: () {
                   Navigator.pop(ctx);
                   _openItemsGridForCategory(StickerCategory.peligros, existingPin: existingPin, initialPosition: tapPosition);
@@ -848,7 +862,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: Colors.white,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
@@ -882,10 +896,10 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                     // Cabecera del modal
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.1),
+                            color: Color(0xFFE2E8F0),
                           ),
                         ),
                       ),
@@ -897,41 +911,41 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                 : (category == StickerCategory.materiales
                                     ? Icons.hardware
                                     : Icons.foundation),
-                            color: themeColor,
+                            color: const Color(0xFF0066FF),
                             size: 22,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               existingPin != null ? 'Cambiar $categoryName' : 'Agregar Pin: $categoryName',
-                              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                              style: const TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close, color: Colors.white54),
+                            icon: const Icon(Icons.close, color: Color(0xFF64748B)),
                             onPressed: () => Navigator.pop(ctx),
                           ),
                         ],
                       ),
                     ),
 
-                    // Barra de búsqueda PERSISTENTE (Texto + Dictado por voz) - NO desaparece al scrollear
+                    // Barra de búsqueda PERSISTENTE (Texto + Dictado por voz)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       child: TextField(
                         controller: searchController,
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        style: const TextStyle(color: Color(0xFF0F172A), fontSize: 13),
                         onChanged: (_) => setModalState(() {}),
                         decoration: InputDecoration(
                           hintText: 'Buscar o dictar por voz $categoryName...',
-                          hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
-                          prefixIcon: const Icon(Icons.search, color: Color(0xFF38BDF8), size: 18),
+                          hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                          prefixIcon: const Icon(Icons.search, color: Color(0xFF0066FF), size: 18),
                           suffixIcon: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (searchController.text.isNotEmpty)
                                 IconButton(
-                                  icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
+                                  icon: const Icon(Icons.clear, color: Color(0xFF64748B), size: 18),
                                   onPressed: () {
                                     searchController.clear();
                                     setModalState(() {});
@@ -943,23 +957,24 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                 onChanged: () => setModalState(() {}),
                                 tooltip: 'Dictar nombre por voz',
                                 iconSize: 18,
+                                inactiveColor: const Color(0xFF0066FF),
                               ),
                             ],
                           ),
                           filled: true,
-                          fillColor: const Color(0xFF0F172A),
+                          fillColor: const Color(0xFFF8FAFC),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: Color(0xFF334155)),
+                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: Color(0xFF334155)),
+                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
+                            borderSide: const BorderSide(color: Color(0xFF0066FF), width: 1.5),
                           ),
                         ),
                       ),
@@ -972,11 +987,11 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.search_off, color: Colors.white38, size: 40),
+                                  const Icon(Icons.search_off, color: Color(0xFF94A3B8), size: 40),
                                   const SizedBox(height: 8),
                                   Text(
                                     'No se encontró "$query"',
-                                    style: const TextStyle(color: Colors.white54, fontSize: 13),
+                                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
                                   ),
                                 ],
                               ),
@@ -1010,6 +1025,8 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                       );
                                       setState(() {
                                         _activePins.add(newPin);
+                                        _selectedPinId = newPin.id;
+                                        _undoActions.add('pin:${newPin.id}');
                                       });
                                       HapticFeedback.lightImpact();
                                     }
@@ -1017,12 +1034,14 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF0F172A),
-                                      borderRadius: BorderRadius.circular(8),
+                                      color: isHighIncidence
+                                          ? const Color(0xFFFEF3C7)
+                                          : const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
                                         color: isHighIncidence
-                                            ? const Color(0xFFFBBF24) // Acento dorado para mayor incidencia
-                                            : themeColor.withValues(alpha: 0.5),
+                                            ? const Color(0xFFD97706)
+                                            : const Color(0xFFCBD5E1),
                                         width: isHighIncidence ? 1.5 : 1.0,
                                       ),
                                     ),
@@ -1032,7 +1051,9 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                           name: item,
                                           category: category,
                                           size: 20,
-                                          color: isHighIncidence ? const Color(0xFFFBBF24) : themeColor,
+                                          color: isHighIncidence
+                                              ? const Color(0xFFB45309)
+                                              : const Color(0xFF0066FF),
                                         ),
                                         const SizedBox(width: 6),
                                         Expanded(
@@ -1043,9 +1064,9 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                               Text(
                                                 item,
                                                 style: const TextStyle(
-                                                  color: Colors.white,
+                                                  color: Color(0xFF0F172A),
                                                   fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontWeight: FontWeight.w700,
                                                 ),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
@@ -1054,7 +1075,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                                 const Text(
                                                   '★ Mayor incidencia',
                                                   style: TextStyle(
-                                                    color: Color(0xFFFBBF24),
+                                                    color: Color(0xFFB45309),
                                                     fontSize: 8.5,
                                                     fontWeight: FontWeight.bold,
                                                   ),
@@ -1724,7 +1745,182 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
     );
   }
 
-  /// 4. Modo Edición de Foto Activa: Lienzo con Pines, Cotas y Barra de Herramientas
+  /// Selector rápido para cambiar de foto o capturar una nueva al tocar el badge "Foto X de Y"
+  void _showPhotoSwitcherSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.photo_camera, color: Color(0xFF38BDF8), size: 22),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Fotografías de la sesión (${_sessionModel.photos.length})',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white54),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_sessionModel.photos.isNotEmpty)
+                  SizedBox(
+                    height: 92,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _sessionModel.photos.length,
+                      itemBuilder: (context, idx) {
+                        final p = _sessionModel.photos[idx];
+                        final isSelected = _activePhotoIndex == idx;
+                        return GestureDetector(
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            if (_activePhotoIndex != null && _activePhotoIndex != idx) {
+                              await _saveCurrentPhotoEdits();
+                            }
+                            _loadPhotoIntoEditor(idx);
+                          },
+                          child: Container(
+                            width: 82,
+                            margin: const EdgeInsets.only(right: 10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFF0066FF)
+                                    : Colors.white24,
+                                width: isSelected ? 2.5 : 1.0,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                p.pngBytes.isNotEmpty
+                                    ? Image.memory(p.pngBytes, fit: BoxFit.cover)
+                                    : const ColoredBox(color: Colors.black26),
+                                Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Container(
+                                    width: double.infinity,
+                                    color: Colors.black87,
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Text(
+                                      'Foto ${p.photoNumber}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _nextPhotoAndOpenCamera();
+                        },
+                        icon: const Icon(Icons.add_a_photo, size: 18),
+                        label: const Text('Tomar Nueva Foto'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0066FF),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _pickFromGallery();
+                        },
+                        icon: const Icon(Icons.photo_library_outlined, size: 18),
+                        label: const Text('De Galería'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Colors.white38),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Vista a pantalla completa de la fotografía actual
+  void _openFullScreenPhotoPreview() {
+    if (_activeImageBytes == null) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 5.0,
+                child: Image.memory(_activeImageBytes!, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 36,
+              right: 16,
+              child: IconButton(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.fullscreen_exit, color: Colors.white, size: 30),
+                style: IconButton.styleFrom(backgroundColor: Colors.black54),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
   Widget _buildPhotoEditorView() {
     if (_activeImageBytes == null) return const SizedBox.shrink();
 
@@ -1732,15 +1928,35 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
 
     return Column(
       children: [
-        // Lienzo de la foto con zoom, pines y cotas
+        // Lienzo de la foto con zoom, pines y cotas en tarjeta redondeada
         Expanded(
-          child: Stack(
-            children: [
-              Center(
-                child: InteractiveViewer(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
+                  Center(
+                    child: InteractiveViewer(
                   transformationController: _transformationController,
-                  panEnabled: !_isCotaDrawingMode && _activeDragHandle == null && _currentScale > 1.05,
-                  scaleEnabled: !_isCotaDrawingMode && _activeDragHandle == null,
+                  panEnabled: !_isCotaDrawingMode &&
+                      _activeDragHandle == null &&
+                      _activeDraggingPinId == null &&
+                      _currentScale > 1.05,
+                  scaleEnabled: !_isCotaDrawingMode &&
+                      _activeDragHandle == null &&
+                      _activeDraggingPinId == null,
                   minScale: 1.0,
                   maxScale: 5.0,
                   onInteractionUpdate: (details) {
@@ -1777,87 +1993,13 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                   ),
                                 ),
 
-                              // Pines interactivos colocados sobre la foto (excluyente: NUNCA en modo medidas)
-                              if (_exportMode != 'medidas')
-                                ..._activePins
-                                    .where((p) => _exportMode != 'sst' || p.sticker.category == StickerCategory.peligros)
-                                    .toList()
-                                    .asMap()
-                                    .entries
-                                    .map((entry) {
-                                  final pin = entry.value;
-                                  final catNum = _getCategoryPinNumber(pin);
-
-                                  return Positioned(
-                                    left: pin.position.dx - 18,
-                                    top: pin.position.dy - 18,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      // Mover pin con arrastre de 1 dedo, con zona segura para evitar traslape con cinta inferior (Req. 2)
-                                      onPanUpdate: _isCotaDrawingMode
-                                          ? null
-                                          : (details) {
-                                              setState(() {
-                                                final newX = (pin.position.dx + details.delta.dx).clamp(16.0, canvasSize.width - 16.0);
-                                                final newY = (pin.position.dy + details.delta.dy).clamp(16.0, canvasSize.height - 50.0);
-                                                pin.position = Offset(newX, newY);
-                                              });
-                                            },
-                                      // Tocar pin: Menú contextual Cambiar o Eliminar (Req. 4)
-                                      onTap: _isCotaDrawingMode ? null : () => _showPinContextMenu(pin),
-                                      child: Container(
-                                        width: 36,
-                                        height: 36,
-                                        alignment: Alignment.center,
-                                        color: Colors.transparent,
-                                        child: _buildPinBadgeWidget(pin.sticker.category, catNum),
-                                      ),
-                                    ),
-                                  );
-                                }),
-
-                              // Ficha técnica en esquina superior izquierda
-                              Positioned(
-                                top: 6,
-                                left: 6,
-                                child: IgnorePointer(
-                                  ignoring: true,
-                                  child: CompactPhotoInfoBadge(
-                                    proyecto: widget.project.proyecto,
-                                    contacto: widget.project.contacto,
-                                    ambiente: _areaController.text.trim().isNotEmpty
-                                        ? _areaController.text.trim()
-                                        : 'Ambiente #$nextPhotoNum',
-                                    fecha: widget.project.fecha,
-                                    photoNumber: nextPhotoNum,
-                                  ),
-                                ),
-                              ),
-
-                              // Cinta / Leyenda técnica ultra-compacta al pie (excluyente: NUNCA en modo medidas)
-                              if (_exportMode != 'medidas' &&
-                                  _showLegendPreview &&
-                                  (_exportMode == 'sst'
-                                      ? _activePins.any((p) => p.sticker.category == StickerCategory.peligros)
-                                      : (_activePins.isNotEmpty || _activeMeasurements.isNotEmpty)))
-                                Positioned(
-                                  bottom: 4,
-                                  left: 6,
-                                  right: 6,
-                                  child: _buildUltraCompactFooterTape(),
-                                ),
-
-                              // Lupa de precisión al mover manijas o trazar
-                              if (!_isExportingForSave && _showLoupe && _loupeFocalPoint != null)
-                                LoupeMagnifierWidget(
-                                  touchPosition: _loupeFocalPoint!,
-                                  canvasSize: canvasSize,
-                                  accentColor: const Color(0xFFE3A51A),
-                                ),
+                              // Nota: El encabezado (CompactPhotoInfoBadge) y el pie de foto (leyenda de pines)
+                              // se ocultan en el Paso 1 (Fotos) para aprovechar el 100% de la pantalla pequeña,
+                              // y se muestran en el siguiente Paso 2 (Información).
 
                               // Capa táctil principal:
                               // - 2 dedos: Zoom natural
-                              // - 1 dedo en pin: mover o menú contextual
+                              // - 1 dedo en pin: mover con precisión o abrir menú contextual
                               // - 1 dedo en cota (número): modificar valor y material
                               // - 1 dedo en cota (flecha): reubicar puntos A y B
                               // - 1 dedo en espacio libre: trazar cota (si está activo el modo cota) o añadir pin
@@ -1870,7 +2012,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                   final pos = details.localPosition;
 
                                   // 1. Verificar si tocó un pin
-                                  final hitPin = _findNearestPin(pos, maxDistance: 24.0);
+                                  final hitPin = _findNearestPin(pos, maxDistance: 28.0);
                                   if (hitPin != null) {
                                     _showPinContextMenu(hitPin);
                                     return;
@@ -1906,13 +2048,27 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                 },
                                 onScaleStart: (details) {
                                   if (details.pointerCount >= 2) {
+                                    _activeDraggingPinId = null;
                                     _dualScaleController.onScaleStart(details);
                                     return;
                                   }
 
                                   final pos = details.localFocalPoint;
 
-                                  // Si hay una cota seleccionada y no estamos trazando, verificar manijas A o B
+                                  // 1. Si no estamos en modo cota, verificar si el usuario presionó sobre un pin para arrastrarlo
+                                  if (!_isCotaDrawingMode && _exportMode != 'medidas') {
+                                    final hitPin = _findNearestPin(pos, maxDistance: 30.0);
+                                    if (hitPin != null) {
+                                      setState(() {
+                                        _activeDraggingPinId = hitPin.id;
+                                        _floatingPinMenuPos = null;
+                                      });
+                                      HapticFeedback.selectionClick();
+                                      return;
+                                    }
+                                  }
+
+                                  // 2. Si hay una cota seleccionada y no estamos trazando, verificar manijas A o B
                                   if (!_isCotaDrawingMode && _selectedMeasurementId != null) {
                                     final sel = _activeMeasurements.where((m) => m.id == _selectedMeasurementId).firstOrNull;
                                     if (sel != null) {
@@ -1932,7 +2088,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                     }
                                   }
 
-                                  // Iniciar trazo de cota si el modo cota está activo (soporta toque simple o arrastre continuo)
+                                  // 3. Iniciar trazo de cota si el modo cota está activo (soporta toque simple o arrastre continuo)
                                   if (_isCotaDrawingMode) {
                                     setState(() {
                                       _selectedMeasurementId = null;
@@ -1955,6 +2111,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                 },
                                 onScaleUpdate: (details) {
                                   if (details.pointerCount >= 2 || _dualScaleController.isZooming) {
+                                    _activeDraggingPinId = null;
                                     _dualScaleController.onScaleUpdate(details, canvasSize);
                                     final scale = _transformationController.value.getMaxScaleOnAxis();
                                     if ((scale - _currentScale).abs() > 0.05) {
@@ -1965,7 +2122,20 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
 
                                   final pos = details.localFocalPoint;
 
-                                  // Reubicación continua de manija A o B de la cota seleccionada (Req. 4)
+                                  // 1. Movimiento fluido de un Pin seleccionado
+                                  if (_activeDraggingPinId != null) {
+                                    final pinIdx = _activePins.indexWhere((p) => p.id == _activeDraggingPinId);
+                                    if (pinIdx != -1) {
+                                      setState(() {
+                                        final newX = pos.dx.clamp(14.0, canvasSize.width - 14.0);
+                                        final newY = pos.dy.clamp(14.0, canvasSize.height - 34.0);
+                                        _activePins[pinIdx].position = Offset(newX, newY);
+                                      });
+                                    }
+                                    return;
+                                  }
+
+                                  // 2. Reubicación continua de manija A o B de la cota seleccionada (Req. 4)
                                   if (_selectedMeasurementId != null && _activeDragHandle != null) {
                                     final idx = _activeMeasurements.indexWhere((m) => m.id == _selectedMeasurementId);
                                     if (idx != -1) {
@@ -1996,7 +2166,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                     return;
                                   }
 
-                                  // Actualizar trazo de cota en vivo (Mantiene fijo el Punto A y estira el Punto B)
+                                  // 3. Actualizar trazo de cota en vivo (Mantiene fijo el Punto A y estira el Punto B)
                                   if (_isCotaDrawingMode) {
                                     setState(() {
                                       _loupeFocalPoint = pos;
@@ -2011,7 +2181,16 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                     return;
                                   }
 
-                                  // Finalizar reubicación de manija A o B
+                                  // 1. Finalizar arrastre de Pin
+                                  if (_activeDraggingPinId != null) {
+                                    setState(() {
+                                      _activeDraggingPinId = null;
+                                    });
+                                    HapticFeedback.lightImpact();
+                                    return;
+                                  }
+
+                                  // 2. Finalizar reubicación de manija A o B
                                   if (_activeDragHandle != null) {
                                     setState(() {
                                       _activeDragHandle = null;
@@ -2021,7 +2200,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                     return;
                                   }
 
-                                  // Finalizar trazo de cota
+                                  // 3. Finalizar trazo de cota
                                   if (_isCotaDrawingMode) {
                                     setState(() => _showLoupe = false);
 
@@ -2049,6 +2228,74 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                                   }
                                 },
                               ),
+
+                              // Pines interactivos colocados SOBRE la capa táctil para recibir arrastre directo con 1 dedo
+                              if (_exportMode != 'medidas')
+                                ..._activePins
+                                    .where((p) => _exportMode != 'sst' || p.sticker.category == StickerCategory.peligros)
+                                    .toList()
+                                    .asMap()
+                                    .entries
+                                    .map((entry) {
+                                  final pin = entry.value;
+                                  final catNum = _getCategoryPinNumber(pin);
+
+                                  return Positioned(
+                                    left: pin.position.dx - 22,
+                                    top: pin.position.dy - 22,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onPanStart: _isCotaDrawingMode
+                                          ? null
+                                          : (_) {
+                                              setState(() {
+                                                _activeDraggingPinId = pin.id;
+                                                _floatingPinMenuPos = null;
+                                              });
+                                              HapticFeedback.selectionClick();
+                                            },
+                                      onPanUpdate: _isCotaDrawingMode
+                                          ? null
+                                          : (details) {
+                                              setState(() {
+                                                final newX = (pin.position.dx + details.delta.dx)
+                                                    .clamp(14.0, canvasSize.width - 14.0);
+                                                final newY = (pin.position.dy + details.delta.dy)
+                                                    .clamp(14.0, canvasSize.height - 34.0);
+                                                pin.position = Offset(newX, newY);
+                                              });
+                                            },
+                                      onPanEnd: _isCotaDrawingMode
+                                          ? null
+                                          : (_) {
+                                              setState(() => _activeDraggingPinId = null);
+                                              HapticFeedback.lightImpact();
+                                            },
+                                      onPanCancel: _isCotaDrawingMode
+                                          ? null
+                                          : () {
+                                              setState(() => _activeDraggingPinId = null);
+                                            },
+                                      // Tocar pin: Menú contextual Cambiar o Eliminar (Req. 4)
+                                      onTap: _isCotaDrawingMode ? null : () => _showPinContextMenu(pin),
+                                      child: Container(
+                                        width: 44,
+                                        height: 44,
+                                        alignment: Alignment.center,
+                                        color: Colors.transparent,
+                                        child: _buildPinBadgeWidget(pin.sticker.category, catNum),
+                                      ),
+                                    ),
+                                  );
+                                }),
+
+                              // Lupa de precisión al mover manijas o trazar
+                              if (!_isExportingForSave && _showLoupe && _loupeFocalPoint != null)
+                                LoupeMagnifierWidget(
+                                  touchPosition: _loupeFocalPoint!,
+                                  canvasSize: canvasSize,
+                                  accentColor: const Color(0xFFE3A51A),
+                                ),
 
                               // Indicador de toque para menú flotante de pines
                               if (_floatingPinMenuPos != null)
@@ -2080,31 +2327,99 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                 ),
               ),
 
-              // Botón de reset de zoom flotante
-              if (_currentScale > 1.05)
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Material(
-                    color: const Color(0xFF1E293B).withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: _resetZoom,
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.zoom_out_map, size: 14, color: Color(0xFF38BDF8)),
-                            SizedBox(width: 4),
-                            Text('1.0x', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 11, fontWeight: FontWeight.bold)),
-                          ],
-                        ),
+              // Pill superior izquierdo: [📷 Foto X de Y] (permite cambiar foto o tomar nueva)
+              Positioned(
+                top: 12,
+                left: 14,
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _showPhotoSwitcherSheet,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.photo_camera_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Foto $nextPhotoNum de ${_sessionModel.photos.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white70,
+                            size: 16,
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
+              ),
+
+              // Botón superior derecho: [⛶ Pantalla completa / Reset Zoom]
+              Positioned(
+                top: 12,
+                right: 14,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_currentScale > 1.05) ...[
+                      Material(
+                        color: const Color(0xFF1E293B).withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: _resetZoom,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            child: Text(
+                              '1.0x',
+                              style: TextStyle(
+                                color: Color(0xFF38BDF8),
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Material(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _openFullScreenPhotoPreview,
+                        child: const Padding(
+                          padding: EdgeInsets.all(8.0),
+                          child: Icon(
+                            Icons.fullscreen_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               // Banner flotante superior de guía de cota activa
               if (_isCotaDrawingMode)
                 Positioned(
@@ -2161,6 +2476,8 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
                   ),
                 ),
             ],
+          ),
+            ),
           ),
         ),
 
@@ -2328,6 +2645,7 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
       setState(() {
         _activeMeasurements.add(result.measurement!);
         _selectedMeasurementId = result.measurement!.id;
+        _undoActions.add('cota:${result.measurement!.id}');
       });
       HapticFeedback.mediumImpact();
     }
@@ -2451,87 +2769,551 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
     );
   }
 
-  /// 5. Barra inferior minimalista (Pines, Cotas, Siguiente Foto, Finalizar)
-  Widget _buildMinimalistBottomToolbar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      child: Row(
-        children: [
-          // Botón 📍 Pin
-          Expanded(
-            child: ElevatedButton.icon(
-              onPressed: () => _openPinCategorySelector(),
-              icon: const Icon(Icons.add_location_alt, size: 16),
-              label: const Text('📍 Pin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF334155),
-                foregroundColor: const Color(0xFF38BDF8),
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
+  /// Elimina por completo la fotografía activa y sus anotaciones (por mal enfoque o necesidad de repetir la captura)
+  Future<void> _deleteCurrentPhotoCompletely() async {
+    if (_activePhotoIndex == null || _sessionModel.photos.isEmpty) return;
+    HapticFeedback.mediumImpact();
 
-          // Botón 📐 Cota
-          Expanded(
-            child: ElevatedButton.icon(
-              onPressed: () {
-                setState(() {
-                  _isCotaDrawingMode = !_isCotaDrawingMode;
-                  _guidedOriginA = null;
-                  _guidedTargetB = null;
-                  _selectedMeasurementId = null;
-                });
-                if (_isCotaDrawingMode) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('📐 Modo cota activo: Toca el punto A y luego arrastra al punto B.'),
-                      backgroundColor: Color(0xFF0F172A),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
-              icon: Icon(
-                Icons.straighten,
-                size: 16,
-                color: _isCotaDrawingMode ? const Color(0xFF001F2F) : const Color(0xFFE3A51A),
-              ),
-              label: Text(
-                _isCotaDrawingMode ? 'Trazando...' : '📐 Cota',
-                style: TextStyle(
-                  fontSize: 12,
+    final int idx = _activePhotoIndex!;
+    final int photoNum = _sessionModel.photos[idx].photoNumber;
+
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.delete_forever_rounded, color: Color(0xFFDC2626), size: 24),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '¿Eliminar Foto #$photoNum?',
+                style: const TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: _isCotaDrawingMode ? const Color(0xFF001F2F) : Colors.white,
                 ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _isCotaDrawingMode ? const Color(0xFFE3A51A) : const Color(0xFF334155),
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Se borrará por completo esta fotografía junto con todos sus pines y medidas para que puedas volver a capturarla.',
+          style: TextStyle(color: Color(0xFF475569), fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 8),
-
-          // Botón 📸 Siguiente Foto
-          Expanded(
-            child: ElevatedButton.icon(
-              onPressed: _nextPhotoAndOpenCamera,
-              icon: const Icon(Icons.camera_alt_outlined, size: 16),
-              label: const Text('📸 Siguiente', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Sí, eliminar foto'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    setState(() {
+      _sessionModel.photos.removeAt(idx);
+      // Renumerar fotos correlativamente
+      for (int i = 0; i < _sessionModel.photos.length; i++) {
+        _sessionModel.photos[i] = _sessionModel.photos[i].copyWith(photoNumber: i + 1);
+      }
+
+      if (_sessionModel.photos.isEmpty) {
+        _activePhotoIndex = null;
+        _activeImageBytes = null;
+        _activePins.clear();
+        _activeMeasurements.clear();
+        _undoActions.clear();
+        _updateAreaDefault();
+      } else {
+        final int nextIdx = idx >= _sessionModel.photos.length
+            ? _sessionModel.photos.length - 1
+            : idx;
+        _loadPhotoIntoEditor(nextIdx);
+      }
+    });
+
+    await ProjectStorageService.saveSession(_sessionModel);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('🗑️ Foto #$photoNum y sus anotaciones eliminadas por completo.'),
+        backgroundColor: const Color(0xFFDC2626),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// Deshace la última acción (pin o medida agregada)
+  void _undoLastAction() {
+    HapticFeedback.selectionClick();
+    if (_isCotaDrawingMode && _guidedOriginA != null) {
+      setState(() {
+        _guidedOriginA = null;
+        _guidedTargetB = null;
+        _isGuidingOriginA = false;
+        _isGuidingDestinationB = false;
+        _showLoupe = false;
+      });
+      return;
+    }
+
+    while (_undoActions.isNotEmpty) {
+      final last = _undoActions.removeLast();
+      if (last.startsWith('pin:')) {
+        final id = last.substring(4);
+        final idx = _activePins.indexWhere((p) => p.id == id);
+        if (idx != -1) {
+          setState(() {
+            _activePins.removeAt(idx);
+            if (_selectedPinId == id) _selectedPinId = null;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('↩️ Último pin deshecho'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+          return;
+        }
+      } else if (last.startsWith('cota:')) {
+        final id = last.substring(5);
+        final idx = _activeMeasurements.indexWhere((m) => m.id == id);
+        if (idx != -1) {
+          setState(() {
+            _activeMeasurements.removeAt(idx);
+            if (_selectedMeasurementId == id) _selectedMeasurementId = null;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('↩️ Última medida deshecha'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+          return;
+        }
+      }
+    }
+
+    // Fallback si se cargó de sesión previa
+    if (_activeMeasurements.isNotEmpty) {
+      setState(() {
+        _activeMeasurements.removeLast();
+        _selectedMeasurementId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('↩️ Última medida deshecha'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    } else if (_activePins.isNotEmpty) {
+      setState(() {
+        _activePins.removeLast();
+        _selectedPinId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('↩️ Último pin deshecho'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    }
+  }
+
+  /// Guarda el proyecto localmente y sale
+  Future<void> _saveAndExit() async {
+    if (_activePhotoIndex != null) {
+      await _saveCurrentPhotoEdits();
+    } else {
+      await ProjectStorageService.saveSession(_sessionModel);
+    }
+    if (!mounted) return;
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('💾 Avance del proyecto guardado correctamente.'),
+        backgroundColor: Color(0xFF10B981),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    Navigator.pop(context, true);
+  }
+
+  /// Barra superior de pasos: (1) Fotos - (2) Información - (3) Resumen - (4) Guardar
+  Widget _buildWorkflowStepperBar({required int activeStep}) {
+    final steps = [
+      {'num': 1, 'label': 'Fotos'},
+      {'num': 2, 'label': 'Información'},
+      {'num': 3, 'label': 'Resumen'},
+      {'num': 4, 'label': 'Guardar'},
+    ];
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              for (int i = 0; i < steps.length; i++) ...[
+                GestureDetector(
+                  onTap: () async {
+                    final stepNum = steps[i]['num'] as int;
+                    if (stepNum == 2 && _sessionModel.photos.isNotEmpty) {
+                      await _finishFieldAndGoToDesk();
+                    }
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: (i + 1) <= activeStep
+                              ? const Color(0xFF0066FF)
+                              : const Color(0xFFD1D5DB),
+                        ),
+                        child: Center(
+                          child: (i + 1) < activeStep
+                              ? const Icon(Icons.check, color: Colors.white, size: 15)
+                              : Text(
+                                  '${steps[i]['num']}',
+                                  style: TextStyle(
+                                    color: (i + 1) <= activeStep
+                                        ? Colors.white
+                                        : const Color(0xFF4B5563),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        steps[i]['label'] as String,
+                        style: TextStyle(
+                          color: (i + 1) <= activeStep
+                              ? const Color(0xFF0066FF)
+                              : const Color(0xFF6B7280),
+                          fontSize: 11,
+                          fontWeight: (i + 1) == activeStep
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (i < steps.length - 1)
+                  Expanded(
+                    child: Container(
+                      height: 2,
+                      margin: const EdgeInsets.only(bottom: 16, left: 4, right: 4),
+                      color: (i + 1) < activeStep
+                          ? const Color(0xFF0066FF)
+                          : const Color(0xFFD1D5DB),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 5. Barra inferior idéntica a la Imagen 1:
+  /// Card con 4 íconos [Agregar pin | Medir | Eliminar | Deshacer] +
+  /// Botones [Guardar y salir] y [➔ Siguiente]
+  Widget _buildMinimalistBottomToolbar() {
+    return Container(
+      color: const Color(0xFFF8FAFC),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Tarjeta con 4 acciones sobre la foto: Agregar pin | Medir | Eliminar | Deshacer
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEEF2FF),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFDCE6FD), width: 1),
+            ),
+            child: Row(
+              children: [
+                // 1. Agregar pin
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() => _isCotaDrawingMode = false);
+                      _openPinCategorySelector();
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on,
+                            color: Color(0xFF0066FF),
+                            size: 26,
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Agregar pin',
+                            style: TextStyle(
+                              color: Color(0xFF1E293B),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Container(width: 1, height: 36, color: const Color(0xFFCBD5E1)),
+
+                // 2. Medir
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() {
+                        _isCotaDrawingMode = !_isCotaDrawingMode;
+                        _guidedOriginA = null;
+                        _guidedTargetB = null;
+                        _selectedMeasurementId = null;
+                      });
+                      if (_isCotaDrawingMode) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              '📐 Modo Medir activo: Toca el punto A y arrastra hacia el punto B.',
+                            ),
+                            backgroundColor: Color(0xFF0F172A),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _isCotaDrawingMode
+                            ? const Color(0xFF0066FF).withValues(alpha: 0.14)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.straighten_rounded,
+                            color: _isCotaDrawingMode
+                                ? const Color(0xFFD97706)
+                                : const Color(0xFF0066FF),
+                            size: 26,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _isCotaDrawingMode ? 'Midiendo...' : 'Medir',
+                            style: TextStyle(
+                              color: _isCotaDrawingMode
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF1E293B),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Container(width: 1, height: 36, color: const Color(0xFFCBD5E1)),
+
+                // 3. Eliminar (Borra la fotografía y sus anotaciones por completo)
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _deleteCurrentPhotoCompletely,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.delete_outline_rounded,
+                            color: Color(0xFFDC2626),
+                            size: 26,
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Eliminar',
+                            style: TextStyle(
+                              color: Color(0xFF1E293B),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Container(width: 1, height: 36, color: const Color(0xFFCBD5E1)),
+
+                // 4. Deshacer
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _undoLastAction,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.undo_rounded,
+                            color: Color(0xFF0066FF),
+                            size: 26,
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Deshacer',
+                            style: TextStyle(
+                              color: Color(0xFF1E293B),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Fila inferior con 3 botones de igual ponderación:
+          // [💾 Guardar y salir] | [📷 Nueva Foto] | [➔ Siguiente]
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _saveAndExit,
+                  icon: const Icon(
+                    Icons.save_outlined,
+                    color: Color(0xFF0066FF),
+                    size: 18,
+                  ),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Guardar y salir',
+                      style: TextStyle(
+                        color: Color(0xFF0F172A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF334155), width: 1.2),
+                    padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _nextPhotoAndOpenCamera,
+                  icon: const Icon(
+                    Icons.add_a_photo_rounded,
+                    color: Color(0xFF0066FF),
+                    size: 18,
+                  ),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Nueva Foto',
+                      style: TextStyle(
+                        color: Color(0xFF0066FF),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFFEFF6FF),
+                    side: const BorderSide(color: Color(0xFF0066FF), width: 1.3),
+                    padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _finishFieldAndGoToDesk,
+                  icon: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Siguiente',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0066FF),
+                    foregroundColor: Colors.white,
+                    elevation: 2,
+                    padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -2541,106 +3323,67 @@ class _FieldPhotoCaptureScreenState extends State<FieldPhotoCaptureScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: const Color(0xFF0A2E5C),
         foregroundColor: Colors.white,
         elevation: 0,
         titleSpacing: 0,
         title: Padding(
-          padding: const EdgeInsets.only(left: 8.0),
+          padding: const EdgeInsets.only(left: 4.0, right: 12.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                widget.project.proyecto.isEmpty ? 'VIGILARTE' : widget.project.proyecto,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                widget.project.proyecto.isEmpty
+                    ? 'VIGILARTE'
+                    : widget.project.proyecto,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                '${widget.project.contacto.isEmpty ? "Proyecto" : widget.project.contacto} • ${_sessionModel.photos.length} fotos',
-                style: const TextStyle(fontSize: 10, color: Colors.white54),
+                widget.project.contacto.isEmpty
+                    ? 'Relevamiento en sitio'
+                    : 'Relevamiento en sitio • ${widget.project.contacto}',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF93C5FD),
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
-        actions: [
-          // 1. Ícono de Leyenda (Mostrar / Ocultar)
-          IconButton(
-            icon: Icon(
-              _showLegendPreview ? Icons.subtitles : Icons.subtitles_off_outlined,
-              color: _showLegendPreview ? const Color(0xFF38BDF8) : Colors.white54,
-              size: 20,
-            ),
-            tooltip: _showLegendPreview ? 'Ocultar leyenda' : 'Mostrar leyenda',
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            onPressed: () => setState(() => _showLegendPreview = !_showLegendPreview),
-          ),
-
-          // 2. Botón textual SSOMA IA (Texto 'SSOMA IA' prominente y exacto)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9.0, horizontal: 2.0),
-            child: ElevatedButton(
-              onPressed: _openSsomaAiWizard,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE3A51A),
-                foregroundColor: const Color(0xFF001F2F),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                visualDensity: VisualDensity.compact,
-                elevation: 2,
-              ),
-              child: const Text(
-                'SSOMA IA',
-                style: TextStyle(
-                  color: Color(0xFF001F2F),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 11,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ),
-          ),
-
-          // 3. Botón Culminar Fotos (diseño compacto que NO oculta los íconos de leyenda ni SSOMA IA)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9.0, horizontal: 3.0),
-            child: ElevatedButton.icon(
-              onPressed: _finishFieldAndGoToDesk,
-              icon: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 14),
-              label: Text(
-                'Culminar (${_sessionModel.photos.length})',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF10B981),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                visualDensity: VisualDensity.compact,
-                elevation: 2,
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            // 1. Reel superior horizontal de fotos capturadas
-            _buildTopPhotoReel(),
+            // 1. Barra de pasos superior: (1) Fotos - (2) Información - (3) Resumen - (4) Guardar
+            _buildWorkflowStepperBar(activeStep: 1),
 
-            // 2. Campo de Título del Área / Ambiente
-            _buildAreaTitleBar(),
-
-            // 3. Vista principal: Visor de cámara en vivo O Editor de foto activa
+            // 2. Vista principal: Visor de cámara en vivo O Editor de foto activa con bordes redondeados
             Expanded(
-              child: _activePhotoIndex == null ? _buildLiveCameraView() : _buildPhotoEditorView(),
+              child: _activePhotoIndex == null
+                  ? Container(
+                      color: const Color(0xFF0F172A),
+                      child: Column(
+                        children: [
+                          _buildAreaTitleBar(),
+                          Expanded(child: _buildLiveCameraView()),
+                        ],
+                      ),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: _buildPhotoEditorView(),
+                    ),
             ),
           ],
         ),

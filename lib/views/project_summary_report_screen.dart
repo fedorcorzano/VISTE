@@ -36,6 +36,7 @@ class _ProjectSummaryReportScreenState extends State<ProjectSummaryReportScreen>
   Uint8List? _managerPdfBytes;
   Uint8List? _clientPdfBytes;
   int _hierarchySelectedPhotoIndex = 0;
+  int _activeMainStep = 3; // 3 = Paso 3 (Resumen y Validación), 4 = Paso 4 (Guardar, Reportes y Envío)
 
   @override
   void initState() {
@@ -488,231 +489,1185 @@ class _ProjectSummaryReportScreenState extends State<ProjectSummaryReportScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: const Color(0xFF0A2E5C),
+        foregroundColor: Colors.white,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Resumen del Proyecto',
-              style: TextStyle(
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsets.only(left: 4.0, right: 12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.session.project.proyecto.isEmpty
+                    ? 'VIGILARTE'
+                    : widget.session.project.proyecto,
+                style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold),
-            ),
-            Text(
-              '${widget.session.project.proyecto} • ${widget.session.totalPhotos} fotos',
-              style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-        actions: [
-          // Botón DESTACADO e INCONFUNDIBLE: Validación del Gestor de Proyectos
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF59E0B),
-                foregroundColor: const Color(0xFF0F172A),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                elevation: 0,
-              ),
-              icon: const Icon(Icons.fact_check_outlined, size: 16),
-              label: Text(
-                (widget.session.excludedTools.length +
-                            widget.session.excludedMaterials.length +
-                            widget.session.excludedAccessories.length) >
-                        0
-                    ? 'Validar (${widget.session.excludedTools.length + widget.session.excludedMaterials.length + widget.session.excludedAccessories.length})'
-                    : 'Validar SST',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-              onPressed: _openManagerValidationSheet,
-            ),
-          ),
-          IconButton(
-            tooltip: _isCloudSynced
-                ? 'Sincronizado con Google Sheets y Drive'
-                : 'Subir a Google Sheets y Drive (Nube)',
-            icon: Icon(
-              _isCloudSynced ? Icons.cloud_done : Icons.cloud_upload_outlined,
-              color: _isCloudSynced ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
-            ),
-            onPressed: _syncSessionToCloud,
-          ),
-          IconButton(
-            tooltip: 'Añadir o Gestionar Fotos',
-            icon: const Icon(Icons.add_a_photo, color: Color(0xFF38BDF8)),
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (ctx) => FieldPhotoCaptureScreen(
-                    project: widget.session.project,
-                    existingSession: widget.session,
-                  ),
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
                 ),
-              );
-              if (mounted) {
-                _generatePdfsInBackground();
-                setState(() {});
-              }
-            },
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.white70),
-            tooltip: 'Más opciones',
-            color: const Color(0xFF1E293B),
-            onSelected: (val) async {
-              if (val == 'iperc') {
-                _showIpercPreviewDialog();
-              } else if (val == 'catalogo') {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (ctx) => const CatalogManagerScreen()),
-                );
-                if (mounted) {
-                  _generatePdfsInBackground();
-                  setState(() {});
-                }
-              } else if (val == 'email') {
-                _sendEmailToClient();
-              }
-            },
-            itemBuilder: (ctx) => [
-              const PopupMenuItem(
-                value: 'iperc',
-                child: Row(
-                  children: [
-                    Icon(Icons.assignment_turned_in_outlined, color: Color(0xFFE3A51A), size: 18),
-                    SizedBox(width: 8),
-                    Text('Matriz IPERC Continuo', style: TextStyle(color: Colors.white, fontSize: 13)),
-                  ],
-                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              const PopupMenuItem(
-                value: 'catalogo',
-                child: Row(
-                  children: [
-                    Icon(Icons.photo_camera_back, color: Color(0xFF10B981), size: 18),
-                    SizedBox(width: 8),
-                    Text('Catálogo Visual & Fotos', style: TextStyle(color: Colors.white, fontSize: 13)),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'email',
-                child: Row(
-                  children: [
-                    Icon(Icons.email_outlined, color: Color(0xFF38BDF8), size: 18),
-                    SizedBox(width: 8),
-                    Text('Enviar Correo al Cliente', style: TextStyle(color: Colors.white, fontSize: 13)),
-                  ],
-                ),
+              Text(
+                _activeMainStep == 3
+                    ? 'Paso 3: Resumen y Validación (${widget.session.totalPhotos} fotos)'
+                    : 'Paso 4: Guardar en Nube, Reportes PDF y Envío',
+                style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 11.5),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
-          IconButton(
-            tooltip: 'Cerrar y volver',
-            icon: const Icon(Icons.close, color: Colors.white54),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          indicatorColor: const Color(0xFF38BDF8),
-          labelColor: const Color(0xFF38BDF8),
-          unselectedLabelColor: Colors.white60,
-          labelStyle:
-              const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-          tabs: const [
-            Tab(icon: Icon(Icons.dashboard_customize_outlined, size: 18), text: 'Dashboard/Gestor'),
-            Tab(icon: Icon(Icons.shield_outlined, size: 18), text: 'Control SST'),
-            Tab(icon: Icon(Icons.handyman_outlined, size: 18), text: 'Almacén'),
-            Tab(icon: Icon(Icons.shopping_cart_outlined, size: 18), text: 'Compras'),
-            Tab(icon: Icon(Icons.security_outlined, size: 18), text: 'Cliente SST'),
+        ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // 1. Barra de flujo superior unificada: (✓) 1 Fotos — (✓) 2 Información — (3) Resumen — (4) Guardar
+            _buildSummaryWorkflowStepperBar(),
+
+            // 2. Contenido guiado paso a paso según la etapa seleccionada (Paso 3 o Paso 4)
+            Expanded(
+              child: _activeMainStep == 3
+                  ? _buildStep3SummaryAndValidationView()
+                  : _buildStep4ReportsAndDispatchView(),
+            ),
+
+            // 3. Barra inferior de navegación clara entre etapas
+            _buildGuidedBottomBar(),
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
+    );
+  }
+
+  /// Barra superior de 4 pasos que guía de forma natural la conclusión del proyecto
+  Widget _buildSummaryWorkflowStepperBar() {
+    final steps = [
+      {'num': 1, 'label': 'Fotos'},
+      {'num': 2, 'label': 'Información'},
+      {'num': 3, 'label': 'Resumen'},
+      {'num': 4, 'label': 'Guardar'},
+    ];
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+      child: Row(
         children: [
-          _buildMergedDashboardManagerTab(),
-          _buildPhotoHierarchyTab(),
-          _buildPdfPreviewTab(_warehousePdfBytes, 'VIGILARTE_Reporte_Almacen.pdf'),
-          _buildPurchasingTab(),
-          _buildPdfPreviewTab(_clientPdfBytes, 'VIGILARTE_Reporte_Cliente_SST.pdf'),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: const BoxDecoration(
-          color: Color(0xFF1E293B),
-          border: Border(top: BorderSide(color: Colors.white12)),
-        ),
-        child: SafeArea(
-          child: Row(
-            children: [
-              // Botón: Cotizaciones a Proveedores (integrado en pantalla de reportes)
-              OutlinedButton.icon(
-                onPressed: () {
+          for (int i = 0; i < steps.length; i++) ...[
+            GestureDetector(
+              onTap: () {
+                final stepNum = steps[i]['num'] as int;
+                if (stepNum == 1) {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => SupplierQuotationScreen(session: widget.session),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.request_quote, color: Color(0xFF10B981), size: 18),
-                label: const Text(
-                  'Cotizaciones Web',
-                  style: TextStyle(
-                    color: Color(0xFF10B981),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF10B981), width: 1.5),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(width: 10),
-
-              // Botón Principal: Generar y Enviar Reportes a Vinculados (Compras, Almacén, Gestor, Cliente)
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: _openDispatchReportsSheet,
-                  icon: const Icon(Icons.send_rounded, color: Color(0xFF001F2F), size: 18),
-                  label: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      'Despachar Reportes ➔',
-                      style: TextStyle(
-                        color: Color(0xFF001F2F),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                      builder: (ctx) => FieldPhotoCaptureScreen(
+                        project: widget.session.project,
+                        existingSession: widget.session,
                       ),
                     ),
+                  ).then((_) {
+                    if (mounted) {
+                      _generatePdfsInBackground();
+                      setState(() {});
+                    }
+                  });
+                } else if (stepNum == 2) {
+                  Navigator.pop(context);
+                } else if (stepNum == 3 || stepNum == 4) {
+                  setState(() => _activeMainStep = stepNum);
+                }
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: (i + 1) <= _activeMainStep
+                          ? const Color(0xFF0066FF)
+                          : const Color(0xFFD1D5DB),
+                    ),
+                    child: Center(
+                      child: (i + 1) < _activeMainStep
+                          ? const Icon(Icons.check, color: Colors.white, size: 15)
+                          : Text(
+                              '${steps[i]['num']}',
+                              style: TextStyle(
+                                color: (i + 1) <= _activeMainStep
+                                    ? Colors.white
+                                    : const Color(0xFF4B5563),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                    ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFE3A51A),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    elevation: 4,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  const SizedBox(height: 4),
+                  Text(
+                    steps[i]['label'] as String,
+                    style: TextStyle(
+                      color: (i + 1) <= _activeMainStep
+                          ? const Color(0xFF0066FF)
+                          : const Color(0xFF6B7280),
+                      fontSize: 11,
+                      fontWeight: (i + 1) == _activeMainStep
+                          ? FontWeight.bold
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (i < steps.length - 1)
+              Expanded(
+                child: Container(
+                  height: 2,
+                  margin: const EdgeInsets.only(bottom: 16, left: 4, right: 4),
+                  color: (i + 1) < _activeMainStep
+                      ? const Color(0xFF0066FF)
+                      : const Color(0xFFD1D5DB),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// PASO 3: Resumen Técnico, Validación de Materiales/Herramientas y Control de Responsabilidades SST
+  Widget _buildStep3SummaryAndValidationView() {
+    final tools = widget.session.getValidatedToolsWithFrequency();
+    final materials = widget.session.getValidatedMaterialsWithFrequency();
+    final hazards = widget.session.getConsolidatedHazards();
+    final int excludedCount = widget.session.excludedTools.length +
+        widget.session.excludedMaterials.length +
+        widget.session.excludedAccessories.length;
+
+    double totalLinearMeters = 0;
+    for (final p in widget.session.photos) {
+      for (final m in p.linearMeasurements) {
+        totalLinearMeters += m.longitudMetros;
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      children: [
+        // Banner guía de qué hacer en el Paso 3
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFBFDBFE)),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.checklist_rtl_rounded, color: Color(0xFF0066FF), size: 22),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Revisa las cantidades deducidas y define responsabilidades SST antes de pasar al Paso 4 para generar y enviar los reportes.',
+                  style: TextStyle(
+                    color: Color(0xFF1E3A8A),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        // Indicadores clave (KPIs) del relevamiento
+        Row(
+          children: [
+            _buildKpiSummaryCard(
+              icon: Icons.photo_library_rounded,
+              color: const Color(0xFF0066FF),
+              value: '${widget.session.totalPhotos}',
+              label: 'Fotografías',
+            ),
+            const SizedBox(width: 8),
+            _buildKpiSummaryCard(
+              icon: Icons.straighten_rounded,
+              color: const Color(0xFF059669),
+              value: '${totalLinearMeters.toStringAsFixed(1)} m',
+              label: 'Metrado Total',
+            ),
+            const SizedBox(width: 8),
+            _buildKpiSummaryCard(
+              icon: Icons.warning_amber_rounded,
+              color: const Color(0xFFD97706),
+              value: '${hazards.length}',
+              label: 'Riesgos SST',
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        // ETAPA 3.1: Validación de Materiales, Herramientas y Catálogo Visual
+        _buildGuidedStageCard(
+          stageBadge: 'ETAPA 3.1',
+          title: 'Validar Materiales y Herramientas',
+          subtitle: excludedCount > 0
+              ? '$excludedCount ítems excluidos de Compras/Almacén (provistos en obra).'
+              : '${materials.length} materiales y ${tools.length} herramientas listas para Compras y Almacén.',
+          icon: Icons.fact_check_rounded,
+          accentColor: const Color(0xFF0066FF),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _openManagerValidationSheet,
+                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      label: Text(
+                        excludedCount > 0
+                            ? 'Editar Validación ($excludedCount excluidos)'
+                            : 'Revisar / Excluir Ítems',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0066FF),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (ctx) => const CatalogManagerScreen()),
+                      );
+                      if (mounted) {
+                        _generatePdfsInBackground();
+                        setState(() {});
+                      }
+                    },
+                    icon: const Icon(Icons.photo_camera_back_rounded, size: 17, color: Color(0xFF059669)),
+                    label: const Text(
+                      'Catálogo',
+                      style: TextStyle(
+                        color: Color(0xFF0F172A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+              if (materials.isNotEmpty || tools.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ...materials.take(4).map((m) => _buildMiniTagChip(m.name, const Color(0xFF059669))),
+                    ...tools.take(3).map((t) => _buildMiniTagChip(t.name, const Color(0xFF0284C7))),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // ETAPA 3.2: Asignación de Responsabilidades SST por Fotografía (VIGILARTE vs CLIENTE)
+        _buildGuidedStageCard(
+          stageBadge: 'ETAPA 3.2',
+          title: 'Responsabilidades SST (VIGILARTE vs CLIENTE)',
+          subtitle: 'Define por fotografía qué controles se cotizan como servicio VIGILARTE y cuáles son requisito previo del CLIENTE.',
+          icon: Icons.shield_outlined,
+          accentColor: const Color(0xFFD97706),
+          child: _buildLightPhotoHierarchySection(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKpiSummaryCard({
+    required IconData icon,
+    required Color color,
+    required String value,
+    required String label,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Color(0xFF0F172A),
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMiniTagChip(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuidedStageCard({
+    required String stageBadge,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color accentColor,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  stageBadge,
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(icon, color: accentColor, size: 20),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              color: Color(0xFF475569),
+              fontSize: 12,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+
+  /// Control de Jerarquías SST por Foto en diseño claro de ingeniería (Paso 3.2)
+  Widget _buildLightPhotoHierarchySection() {
+    if (widget.session.photos.isEmpty) {
+      return const Text(
+        'No hay fotografías registradas en la sesión.',
+        style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+      );
+    }
+
+    if (_hierarchySelectedPhotoIndex >= widget.session.photos.length) {
+      _hierarchySelectedPhotoIndex = 0;
+    }
+
+    final activePhoto = widget.session.photos[_hierarchySelectedPhotoIndex];
+    final hierarchyLevels = [
+      {
+        'key': 'eliminacion',
+        'title': '1. Eliminación del Riesgo',
+        'color': const Color(0xFFDC2626),
+      },
+      {
+        'key': 'sustitucion',
+        'title': '2. Sustitución de Peligro',
+        'color': const Color(0xFFEA580C),
+      },
+      {
+        'key': 'ingenieria',
+        'title': '3. Controles de Ingeniería',
+        'color': const Color(0xFF0284C7),
+      },
+      {
+        'key': 'administrativo',
+        'title': '4. Controles Administrativos',
+        'color': const Color(0xFFD97706),
+      },
+      {
+        'key': 'epp',
+        'title': '5. Equipos de Protección (EPP)',
+        'color': const Color(0xFF059669),
+      },
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Selector horizontal de foto
+        SizedBox(
+          height: 54,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: widget.session.photos.length,
+            itemBuilder: (context, idx) {
+              final isSel = idx == _hierarchySelectedPhotoIndex;
+              final p = widget.session.photos[idx];
+              return GestureDetector(
+                onTap: () => setState(() => _hierarchySelectedPhotoIndex = idx),
+                child: Container(
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isSel ? const Color(0xFF0066FF) : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isSel ? const Color(0xFF0066FF) : const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: p.pngBytes.isNotEmpty
+                              ? Image.memory(p.pngBytes, fit: BoxFit.cover)
+                              : const ColoredBox(color: Color(0xFFCBD5E1)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Foto #${p.photoNumber}',
+                            style: TextStyle(
+                              color: isSel ? Colors.white : const Color(0xFF0F172A),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            p.areaSector,
+                            style: TextStyle(
+                              color: isSel ? Colors.white70 : const Color(0xFF64748B),
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Lista compacta de los 5 niveles con selector VIGILARTE / CLIENTE
+        ...hierarchyLevels.map((lvl) {
+          final key = lvl['key'] as String;
+          final title = lvl['title'] as String;
+          final color = lvl['color'] as Color;
+          final currentResp = activePhoto.getResponsibility(key);
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                // Botón VIGILARTE
+                InkWell(
+                  onTap: () {
+                    final updated = Map<String, String>.from(activePhoto.photoHierarchyResponsibility);
+                    updated[key] = 'VIGILARTE';
+                    widget.session.setPhotoHierarchy(
+                      _hierarchySelectedPhotoIndex,
+                      responsibilities: updated,
+                      controls: activePhoto.photoHierarchyControls,
+                    );
+                    ProjectStorageService.saveSession(widget.session);
+                    setState(() {});
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: currentResp == 'VIGILARTE'
+                          ? const Color(0xFF059669)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: currentResp == 'VIGILARTE'
+                            ? const Color(0xFF059669)
+                            : const Color(0xFFCBD5E1),
+                      ),
+                    ),
+                    child: Text(
+                      'VIGILARTE',
+                      style: TextStyle(
+                        color: currentResp == 'VIGILARTE'
+                            ? Colors.white
+                            : const Color(0xFF475569),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                // Botón CLIENTE
+                InkWell(
+                  onTap: () {
+                    final updated = Map<String, String>.from(activePhoto.photoHierarchyResponsibility);
+                    updated[key] = 'CLIENTE';
+                    widget.session.setPhotoHierarchy(
+                      _hierarchySelectedPhotoIndex,
+                      responsibilities: updated,
+                      controls: activePhoto.photoHierarchyControls,
+                    );
+                    ProjectStorageService.saveSession(widget.session);
+                    setState(() {});
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: currentResp == 'CLIENTE'
+                          ? const Color(0xFF0066FF)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: currentResp == 'CLIENTE'
+                            ? const Color(0xFF0066FF)
+                            : const Color(0xFFCBD5E1),
+                      ),
+                    ),
+                    child: Text(
+                      'CLIENTE',
+                      style: TextStyle(
+                        color: currentResp == 'CLIENTE'
+                            ? Colors.white
+                            : const Color(0xFF475569),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  /// PASO 4: Guardar en Google Cloud (Sheets + Drive), Previsualizar los 5 Reportes PDF y Enviarlos
+  Widget _buildStep4ReportsAndDispatchView() {
+    final safeProject = widget.session.project.proyecto.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_');
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      children: [
+        // ETAPA 4.1: Respaldo en la Nube (Google Sheets & Google Drive)
+        _buildGuidedStageCard(
+          stageBadge: 'ETAPA 4.1',
+          title: _isCloudSynced
+              ? '✓ Proyecto Sincronizado en Google Cloud'
+              : 'Guardar en Google Sheets y Google Drive',
+          subtitle: _isCloudSynced
+              ? 'Fotografías subidas a la carpeta "Vigilarte_Evidencias" y datos registrados en "Proyectos_Terreno".'
+              : 'Sube con un toque todas las fotografías anotadas a Drive y registra el proyecto en tu hoja de cálculo.',
+          icon: _isCloudSynced ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded,
+          accentColor: _isCloudSynced ? const Color(0xFF059669) : const Color(0xFF0066FF),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _syncSessionToCloud,
+              icon: Icon(_isCloudSynced ? Icons.refresh_rounded : Icons.cloud_upload_rounded, size: 19),
+              label: Text(
+                _isCloudSynced
+                    ? 'Volver a Sincronizar con Google Cloud'
+                    : 'Sincronizar Ahora con Google Sheets y Drive',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _isCloudSynced ? const Color(0xFF059669) : const Color(0xFF0066FF),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // ETAPA 4.2: Generación, Vista Previa y Envío de los 5 Reportes PDF
+        _buildGuidedStageCard(
+          stageBadge: 'ETAPA 4.2',
+          title: 'Reportes PDF por Área (Ver y Enviar)',
+          subtitle: 'Previsualiza cada entregable en alta resolución o envíalo directamente por WhatsApp / Correo al área correspondiente.',
+          icon: Icons.picture_as_pdf_rounded,
+          accentColor: const Color(0xFF0A2E5C),
+          child: Column(
+            children: [
+              // 1. Reporte Cliente SST (Con mapa Google Maps 2D corregido)
+              _buildLightPdfDeliverableCard(
+                number: '1',
+                title: 'Reporte Técnico Cliente SST',
+                recipient: 'Destinatario: Cliente / Supervisión SST',
+                description: 'Carátula con Google Maps 2D, resumen de riesgos SST y equipamiento.',
+                color: const Color(0xFFDC2626),
+                isReady: _clientPdfBytes != null,
+                onPreview: () => _openFullScreenPdfPreview(
+                  title: '1. Reporte Técnico Cliente SST',
+                  pdfBytes: _clientPdfBytes,
+                  filename: 'VIGILARTE_Reporte_Cliente_SST_$safeProject.pdf',
+                ),
+                onShare: () async {
+                  if (_clientPdfBytes != null) {
+                    await Printing.sharePdf(
+                      bytes: _clientPdfBytes!,
+                      filename: 'VIGILARTE_Reporte_Cliente_SST_$safeProject.pdf',
+                      subject: 'VIGILARTE: Reporte Técnico SST - ${widget.session.project.proyecto}',
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+
+              // 2. Matriz IPERC Continuo (Ley 29783)
+              _buildLightPdfDeliverableCard(
+                number: '2',
+                title: 'Matriz IPERC Continuo (Ley 29783)',
+                recipient: 'Destinatario: Prevención SSOMA / Obra',
+                description: 'Identificación de peligros, evaluación de riesgos y medidas de control.',
+                color: const Color(0xFF7C3AED),
+                isReady: true,
+                onPreview: _showIpercPreviewDialog,
+                onShare: () async {
+                  final ipercBytes = await IpercReportPdfService.generatePdf(widget.session);
+                  await Printing.sharePdf(
+                    bytes: ipercBytes,
+                    filename: 'VIGILARTE_Matriz_IPERC_Continuo_$safeProject.pdf',
+                    subject: 'VIGILARTE: Matriz IPERC Continuo - ${widget.session.project.proyecto}',
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+
+              // 3. Dossier Gestor de Proyectos
+              _buildLightPdfDeliverableCard(
+                number: '3',
+                title: 'Dossier Gestor de Proyectos',
+                recipient: 'Destinatario: Jefatura de Ingeniería / Gestor',
+                description: 'Expediente completo con fotos, pines, cotas lineales, metrados y firmas.',
+                color: const Color(0xFFD97706),
+                isReady: _managerPdfBytes != null,
+                onPreview: () => _openFullScreenPdfPreview(
+                  title: '3. Dossier Gestor de Proyectos',
+                  pdfBytes: _managerPdfBytes,
+                  filename: 'VIGILARTE_Dossier_Gestor_$safeProject.pdf',
+                ),
+                onShare: () async {
+                  if (_managerPdfBytes != null) {
+                    await Printing.sharePdf(
+                      bytes: _managerPdfBytes!,
+                      filename: 'VIGILARTE_Dossier_Gestor_$safeProject.pdf',
+                      subject: 'VIGILARTE: Dossier del Gestor - ${widget.session.project.proyecto}',
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+
+              // 4. Reporte de Compras & Cotizaciones
+              _buildLightPdfDeliverableCard(
+                number: '4',
+                title: 'Requerimiento de Compras',
+                recipient: 'Destinatario: Área de Compras / Logística',
+                description: 'Canalizaciones en tiras de 3m, accesorios deducidos y enlace de cotización.',
+                color: const Color(0xFF059669),
+                isReady: _purchasingPdfBytes != null,
+                onPreview: () => _openFullScreenPdfPreview(
+                  title: '4. Requerimiento de Compras',
+                  pdfBytes: _purchasingPdfBytes,
+                  filename: 'VIGILARTE_Reporte_Compras_$safeProject.pdf',
+                ),
+                onShare: () async {
+                  if (_purchasingPdfBytes != null) {
+                    await Printing.sharePdf(
+                      bytes: _purchasingPdfBytes!,
+                      filename: 'VIGILARTE_Reporte_Compras_$safeProject.pdf',
+                      subject: 'VIGILARTE: Reporte de Compras - ${widget.session.project.proyecto}',
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+
+              // 5. Reporte de Almacén
+              _buildLightPdfDeliverableCard(
+                number: '5',
+                title: 'Solicitud de Herramientas a Almacén',
+                recipient: 'Destinatario: Almacén General',
+                description: 'Listado validado de herramientas y equipos según estructuras detectadas.',
+                color: const Color(0xFF0284C7),
+                isReady: _warehousePdfBytes != null,
+                onPreview: () => _openFullScreenPdfPreview(
+                  title: '5. Solicitud de Herramientas a Almacén',
+                  pdfBytes: _warehousePdfBytes,
+                  filename: 'VIGILARTE_Reporte_Almacen_$safeProject.pdf',
+                ),
+                onShare: () async {
+                  if (_warehousePdfBytes != null) {
+                    await Printing.sharePdf(
+                      bytes: _warehousePdfBytes!,
+                      filename: 'VIGILARTE_Reporte_Almacen_$safeProject.pdf',
+                      subject: 'VIGILARTE: Reporte de Almacén - ${widget.session.project.proyecto}',
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // ETAPA 4.3: Cotizaciones Web con Proveedores
+        _buildGuidedStageCard(
+          stageBadge: 'ETAPA 4.3',
+          title: 'Cotizaciones Web con Proveedores',
+          subtitle: 'Comparte el enlace web con ferreterías/distribuidores y compara sus precios en tiempo real.',
+          icon: Icons.request_quote_rounded,
+          accentColor: const Color(0xFF059669),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _shareSupplierQuoteLink,
+                  icon: const Icon(Icons.link_rounded, size: 18, color: Color(0xFF0066FF)),
+                  label: const Text(
+                    'Copiar Link',
+                    style: TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => SupplierQuotationScreen(session: widget.session),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.compare_arrows_rounded, size: 18),
+                  label: const Text(
+                    'Portal Cotizaciones',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF059669),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLightPdfDeliverableCard({
+    required String number,
+    required String title,
+    required String recipient,
+    required String description,
+    required Color color,
+    required bool isReady,
+    required VoidCallback onPreview,
+    required VoidCallback onShare,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    number,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Color(0xFF0F172A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    Text(
+                      recipient,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!isReady)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0066FF)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: const TextStyle(color: Color(0xFF475569), fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: isReady ? onPreview : null,
+                  icon: const Icon(Icons.visibility_outlined, size: 17, color: Color(0xFF0066FF)),
+                  label: const Text(
+                    'Ver PDF',
+                    style: TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: isReady ? onShare : null,
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: const Text(
+                    'Enviar PDF',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: color,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openFullScreenPdfPreview({
+    required String title,
+    required Uint8List? pdfBytes,
+    required String filename,
+  }) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          backgroundColor: const Color(0xFFF8FAFC),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF0A2E5C),
+            foregroundColor: Colors.white,
+            title: Text(
+              title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+          ),
+          body: _buildPdfPreviewTab(pdfBytes, filename),
+        ),
+      ),
+    );
+  }
+
+  /// Barra inferior guiada para avanzar del Paso 3 al Paso 4 o finalizar
+  Widget _buildGuidedBottomBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: _activeMainStep == 3
+            ? Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.undo_rounded, color: Color(0xFF0066FF), size: 18),
+                      label: const Text(
+                        'Volver a Info',
+                        style: TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF334155), width: 1.2),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 5,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        setState(() => _activeMainStep = 4);
+                      },
+                      icon: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 19),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Paso 4: Reportes y Envío ➔',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0066FF),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(() => _activeMainStep = 3),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF0066FF), size: 18),
+                      label: const Text(
+                        'Paso 3: Resumen',
+                        style: TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF334155), width: 1.2),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 5,
+                    child: ElevatedButton.icon(
+                      onPressed: _syncSessionToCloud,
+                      icon: Icon(
+                        _isCloudSynced ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded,
+                        color: Colors.white,
+                        size: 19,
+                      ),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _isCloudSynced
+                              ? '✓ Guardado en la Nube'
+                              : 'Guardar Proyecto en Nube',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _isCloudSynced
+                            ? const Color(0xFF059669)
+                            : const Color(0xFF0066FF),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

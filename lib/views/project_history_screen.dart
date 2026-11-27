@@ -129,17 +129,18 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: const Color(0xFF0A2E5C),
+        foregroundColor: Colors.white,
         title: const Text(
           'Historial de Proyectos',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
         ),
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xFF38BDF8)),
+            icon: const Icon(Icons.refresh, color: Colors.white),
             tooltip: 'Actualizar lista',
             onPressed: _loadSessions,
           ),
@@ -147,24 +148,27 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
       ),
       body: Column(
         children: [
-          // Barra de búsqueda moderna
+          // Barra de búsqueda moderna clara
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: const Color(0xFF1E293B),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
             child: TextField(
               controller: _searchController,
               focusNode: _searchFocusNode,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14),
               onChanged: (val) {
                 setState(() => _applyFilter(val));
               },
               decoration: InputDecoration(
                 hintText: 'Buscar por cliente, proyecto, fecha o gestor...',
-                hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
-                prefixIcon: const Icon(Icons.search, color: Color(0xFF38BDF8), size: 20),
+                hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                prefixIcon: const Icon(Icons.search, color: Color(0xFF0066FF), size: 20),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.white54, size: 18),
+                        icon: const Icon(Icons.clear, color: Color(0xFF64748B), size: 18),
                         onPressed: () {
                           _searchController.clear();
                           setState(() => _applyFilter(''));
@@ -172,19 +176,19 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                       )
                     : null,
                 filled: true,
-                fillColor: const Color(0xFF0F172A),
+                fillColor: const Color(0xFFF8FAFC),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF334155)),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF334155)),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
+                  borderSide: const BorderSide(color: Color(0xFF0066FF), width: 1.5),
                 ),
               ),
             ),
@@ -194,13 +198,13 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF38BDF8)),
+                    child: CircularProgressIndicator(color: Color(0xFF0066FF)),
                   )
                 : _filteredSessions.isEmpty
                     ? _buildEmptyState()
                     : RefreshIndicator(
                         onRefresh: _loadSessions,
-                        color: const Color(0xFF38BDF8),
+                        color: const Color(0xFF0066FF),
                         child: ListView.builder(
                           padding: const EdgeInsets.all(16),
                           itemCount: _filteredSessions.length,
@@ -227,7 +231,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
             Icon(
               hasSearch ? Icons.search_off_rounded : Icons.folder_open_rounded,
               size: 64,
-              color: Colors.white24,
+              color: const Color(0xFF94A3B8),
             ),
             const SizedBox(height: 16),
             Text(
@@ -235,7 +239,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                   ? 'No se encontraron proyectos'
                   : 'Aún no hay proyectos guardados',
               style: const TextStyle(
-                color: Colors.white,
+                color: Color(0xFF0F172A),
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
@@ -246,7 +250,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                   ? 'Intenta con otro término de búsqueda.'
                   : 'Cada vez que registres y tomes fotos en un proyecto, se guardará automáticamente aquí para generar tus 5 reportes en cualquier momento.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white54, fontSize: 13),
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
             ),
           ],
         ),
@@ -260,14 +264,14 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155)),
-        boxShadow: const [
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
           BoxShadow(
-            color: Colors.black26,
-            blurRadius: 8,
-            offset: Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -280,20 +284,20 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: const BoxDecoration(
-                color: Color(0xFF162032),
-                border: Border(bottom: BorderSide(color: Color(0xFF334155))),
+                color: Color(0xFFF1F5F9),
+                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                      color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
                       Icons.apartment_rounded,
-                      color: Color(0xFF38BDF8),
+                      color: Color(0xFF0066FF),
                       size: 20,
                     ),
                   ),
@@ -307,7 +311,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                               ? session.project.proyecto
                               : 'Proyecto sin título',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: Color(0xFF0F172A),
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
@@ -319,8 +323,9 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                               ? session.project.contacto
                               : 'Sin cliente especificado',
                           style: const TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: Color(0xFF475569),
                             fontSize: 12,
+                            fontWeight: FontWeight.w500,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -329,7 +334,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.white38, size: 20),
+                    icon: const Icon(Icons.delete_outline, color: Color(0xFF64748B), size: 20),
                     tooltip: 'Eliminar proyecto',
                     onPressed: () => _confirmDelete(session),
                   ),
@@ -351,35 +356,35 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                       _buildBadge(
                         icon: Icons.category_outlined,
                         label: session.project.clasificacion,
-                        color: const Color(0xFFFBBF24),
+                        color: const Color(0xFFB45309),
                       ),
                       _buildBadge(
                         icon: Icons.camera_alt_outlined,
                         label: '${session.totalPhotos} ${session.totalPhotos == 1 ? 'Foto' : 'Fotos'}',
-                        color: const Color(0xFF38BDF8),
+                        color: const Color(0xFF0066FF),
                       ),
                       _buildBadge(
                         icon: Icons.calendar_today_outlined,
                         label: session.displayDate,
-                        color: const Color(0xFF94A3B8),
+                        color: const Color(0xFF475569),
                       ),
                       if (session.project.responsable.isNotEmpty)
                         _buildBadge(
                           icon: Icons.person_outline,
                           label: session.project.responsable,
-                          color: const Color(0xFFA78BFA),
+                          color: const Color(0xFF6D28D9),
                         ),
                       if (hazardsCount > 0)
                         _buildBadge(
                           icon: Icons.warning_amber_rounded,
                           label: '$hazardsCount Riesgos SST',
-                          color: const Color(0xFFF59E0B),
+                          color: const Color(0xFFD97706),
                         ),
                       if (session.customHierarchyResponsibles.values.any((v) => v.trim().isNotEmpty))
                         _buildBadge(
                           icon: Icons.verified_user_outlined,
                           label: 'SST Asignado',
-                          color: const Color(0xFF10B981),
+                          color: const Color(0xFF059669),
                         ),
                     ],
                   ),
@@ -388,12 +393,12 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Icon(Icons.place_outlined, color: Colors.white38, size: 14),
+                        const Icon(Icons.place_outlined, color: Color(0xFF64748B), size: 14),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             session.project.direccion,
-                            style: const TextStyle(color: Colors.white60, fontSize: 11),
+                            style: const TextStyle(color: Color(0xFF475569), fontSize: 11),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -403,7 +408,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                   ],
 
                   const SizedBox(height: 16),
-                  const Divider(color: Color(0xFF334155), height: 1),
+                  const Divider(color: Color(0xFFE2E8F0), height: 1),
                   const SizedBox(height: 12),
 
                   // Botones de acción principales
@@ -414,7 +419,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                       Expanded(
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0284C7),
+                            backgroundColor: const Color(0xFF0066FF),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
                             elevation: 0,
@@ -448,8 +453,8 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF38BDF8),
-                            side: const BorderSide(color: Color(0xFF38BDF8)),
+                            foregroundColor: const Color(0xFF0066FF),
+                            side: const BorderSide(color: Color(0xFF0066FF)),
                             padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -457,7 +462,7 @@ class _ProjectHistoryScreenState extends State<ProjectHistoryScreen> {
                           ),
                           icon: const Icon(Icons.architecture, size: 15),
                           label: const Text(
-                            'Marcación',
+                            'Información',
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

@@ -568,7 +568,7 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -585,12 +585,12 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE3A51A),
+                      color: const Color(0xFF0066FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       isEditing ? Icons.edit : Icons.straighten,
-                      color: const Color(0xFF001F2F),
+                      color: Colors.white,
                       size: 22,
                     ),
                   ),
@@ -601,14 +601,26 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
                           ? (isEditing ? 'Editar Distancia' : 'Registrar Distancia')
                           : (isEditing ? 'Configurar Cota de Medida' : 'Registrar Cota de Medida'),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF0F172A),
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
+                  if (isEditing)
+                    IconButton(
+                      tooltip: 'Eliminar esta cota',
+                      icon: const Icon(Icons.delete_outline, color: Color(0xFFDC2626), size: 20),
+                      onPressed: () {
+                        Navigator.pop(
+                          context,
+                          const MeasurementModalResult(action: MeasurementModalAction.deleted),
+                        );
+                      },
+                    ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+                    tooltip: 'Cerrar',
+                    icon: const Icon(Icons.close, color: Color(0xFF64748B), size: 20),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -618,7 +630,7 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
               // Campo de metros con botón de micrófono
               const Text(
                 'Longitud del tramo (Metros):',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                style: TextStyle(color: Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
               Row(
@@ -629,24 +641,28 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
                       autofocus: true,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF0F172A),
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                       decoration: InputDecoration(
                         hintText: 'Ej. 12.50',
-                        hintStyle: const TextStyle(color: Colors.white30, fontSize: 14),
+                        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
                         suffixText: 'metros',
-                        suffixStyle: const TextStyle(color: Color(0xFFE3A51A), fontWeight: FontWeight.bold),
+                        suffixStyle: const TextStyle(color: Color(0xFF0066FF), fontWeight: FontWeight.bold),
                         filled: true,
-                        fillColor: const Color(0xFF0F172A),
+                        fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFF334155)),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFFE3A51A), width: 1.5),
+                          borderSide: const BorderSide(color: Color(0xFF0066FF), width: 1.5),
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
@@ -655,13 +671,13 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
                   const SizedBox(width: 8),
                   IconButton(
                     style: IconButton.styleFrom(
-                      backgroundColor: _isListening ? Colors.redAccent : const Color(0xFF334155),
+                      backgroundColor: _isListening ? Colors.redAccent : const Color(0xFFEFF6FF),
                       padding: const EdgeInsets.all(12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     icon: Icon(
                       _isListening ? Icons.mic : Icons.mic_none,
-                      color: Colors.white,
+                      color: _isListening ? Colors.white : const Color(0xFF0066FF),
                     ),
                     tooltip: 'Dictar medida por voz',
                     onPressed: _listenVoiceDistance,
@@ -672,263 +688,211 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
                 const SizedBox(height: 4),
                 Text(
                   '🎙️ "$_recognizedVoice"',
-                  style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11, fontStyle: FontStyle.italic),
+                  style: const TextStyle(color: Color(0xFF0066FF), fontSize: 11, fontStyle: FontStyle.italic),
                 ),
               ],
 
-              // Si es gestión de escritorio, configurar si es Solo Medida o Metrado de Material
-              if (!widget.onlyDistance) ...[
-                const SizedBox(height: 16),
-                const Text(
-                  'Función de la Cota:',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ChoiceChip(
-                        avatar: const Icon(Icons.straighten, size: 13),
-                        label: const Text('Solo Medida', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
-                        selected: !_esMetrado,
-                        selectedColor: const Color(0xFF0284C7),
-                        backgroundColor: const Color(0xFF0F172A),
-                        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                        onSelected: (val) => setState(() => _esMetrado = false),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: ChoiceChip(
-                        avatar: const Icon(Icons.inventory_2_outlined, size: 13),
-                        label: const Text('Metrado Material', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
-                        selected: _esMetrado,
-                        selectedColor: const Color(0xFF10B981),
-                        backgroundColor: const Color(0xFF0F172A),
-                        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                        onSelected: (val) => setState(() => _esMetrado = true),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-
-              // Solo si está activado Metrado de Material en Gabinete
+              // Si el usuario pulsa "Relacionar Material", se despliega el selector de canalización
               if (!widget.onlyDistance && _esMetrado) ...[
                 const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  const Text(
-                    'Tipo de Canalización (Base):',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                  if (widget.clasificacion.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0284C7).withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFF38BDF8), width: 0.8),
-                      ),
-                      child: Text(
-                        'Proyecto ${widget.clasificacion}',
-                        style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 10, fontWeight: FontWeight.bold),
-                      ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    const Text(
+                      'Material / Canalización Relacionada:',
+                      style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.bold),
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              // Fila de pines flotantes de familias base (prioritarias primero)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ...(() {
-                    final sortedFamilies = List<String>.from(TechnicalCatalogMatrix.familiasCanalizacion)
-                      ..sort((a, b) {
-                        final aPri = _isFamilyPriority(a);
-                        final bPri = _isFamilyPriority(b);
-                        if (aPri && !bPri) return -1;
-                        if (!aPri && bPri) return 1;
-                        return a.compareTo(b);
-                      });
-                    return sortedFamilies;
-                  })().map((fam) {
-                    final bool isFamilyActive = _selectedFamily == fam;
-                    final bool isPriorityForClasif = _isFamilyPriority(fam);
-
-                    return ChoiceChip(
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _getFamilyIcon(fam),
-                            size: 14,
-                            color: isFamilyActive ? const Color(0xFF001F2F) : (isPriorityForClasif ? const Color(0xFFE3A51A) : Colors.white70),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            isPriorityForClasif ? '$fam ★' : fam,
-                            style: TextStyle(
-                              color: isFamilyActive ? const Color(0xFF001F2F) : Colors.white,
-                              fontSize: 12,
-                              fontWeight: isFamilyActive ? FontWeight.bold : FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      selected: isFamilyActive,
-                      selectedColor: const Color(0xFFE3A51A),
-                      backgroundColor: const Color(0xFF0F172A),
-                      side: BorderSide(
-                        color: isFamilyActive
-                            ? const Color(0xFFE3A51A)
-                            : (isPriorityForClasif ? const Color(0xFFE3A51A) : const Color(0xFF334155)),
-                        width: isFamilyActive || isPriorityForClasif ? 1.5 : 1.0,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      onSelected: (selected) {
-                        if (selected) {
-                          _onFamilySelected(fam);
-                        }
-                      },
-                    );
-                  }),
-                  ChoiceChip(
-                    label: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.flash_on, size: 14, color: Colors.amberAccent),
-                        SizedBox(width: 4),
-                        Text('⚡ Por definir', style: TextStyle(fontSize: 11)),
-                      ],
-                    ),
-                    selected: _selectedFamily == 'Por definir',
-                    selectedColor: const Color(0xFFE3A51A),
-                    backgroundColor: const Color(0xFF0F172A),
-                    side: BorderSide(
-                      color: _selectedFamily == 'Por definir' ? const Color(0xFFE3A51A) : const Color(0xFF334155),
-                    ),
-                    onSelected: (selected) {
-                      if (selected) {
-                        setState(() {
-                          _selectedFamily = 'Por definir';
-                          _selectedMaterial = 'Por definir';
-                        });
-                      }
-                    },
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 14),
-
-              // 2. NIVEL 2: MEDIDAS Y VARIANTES DISPONIBLES INMEDIATAMENTE DEBAJO
-              if (_selectedFamily != 'Por definir') ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF334155), width: 1.0),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.straighten, size: 14, color: Color(0xFF38BDF8)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Medidas disponibles para $_selectedFamily:',
-                              style: const TextStyle(
-                                color: Color(0xFF38BDF8),
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: _buildSizedVariantChips(),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF334155)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.info_outline, color: Colors.amber, size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
+                    if (widget.clasificacion.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: const Color(0xFF93C5FD), width: 0.8),
+                        ),
                         child: Text(
-                          'Cota rápida sin material asignado. Podrás definir el material específico en la pantalla de gabinete.',
-                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                          'Proyecto ${widget.clasificacion}',
+                          style: const TextStyle(color: Color(0xFF0066FF), fontSize: 10, fontWeight: FontWeight.bold),
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
+                const SizedBox(height: 8),
+
+                // Fila de pines flotantes de familias base (prioritarias primero)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ...(() {
+                      final sortedFamilies = List<String>.from(TechnicalCatalogMatrix.familiasCanalizacion)
+                        ..sort((a, b) {
+                          final aPri = _isFamilyPriority(a);
+                          final bPri = _isFamilyPriority(b);
+                          if (aPri && !bPri) return -1;
+                          if (!aPri && bPri) return 1;
+                          return a.compareTo(b);
+                        });
+                      return sortedFamilies;
+                    })().map((fam) {
+                      final bool isFamilyActive = _selectedFamily == fam;
+                      final bool isPriorityForClasif = _isFamilyPriority(fam);
+
+                      return ChoiceChip(
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _getFamilyIcon(fam),
+                              size: 14,
+                              color: isFamilyActive
+                                  ? Colors.white
+                                  : (isPriorityForClasif ? const Color(0xFFB45309) : const Color(0xFF475569)),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              isPriorityForClasif ? '$fam ★' : fam,
+                              style: TextStyle(
+                                color: isFamilyActive ? Colors.white : const Color(0xFF0F172A),
+                                fontSize: 12,
+                                fontWeight: isFamilyActive ? FontWeight.bold : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        selected: isFamilyActive,
+                        selectedColor: const Color(0xFF0066FF),
+                        backgroundColor: isPriorityForClasif
+                            ? const Color(0xFFFEF3C7)
+                            : const Color(0xFFF8FAFC),
+                        side: BorderSide(
+                          color: isFamilyActive
+                              ? const Color(0xFF0066FF)
+                              : (isPriorityForClasif ? const Color(0xFFD97706) : const Color(0xFFCBD5E1)),
+                          width: isFamilyActive || isPriorityForClasif ? 1.5 : 1.0,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        onSelected: (selected) {
+                          if (selected) {
+                            _onFamilySelected(fam);
+                          }
+                        },
+                      );
+                    }),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                // Medidas y variantes disponibles de la familia seleccionada
+                if (_selectedFamily != 'Por definir')
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFCBD5E1), width: 1.0),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.straighten, size: 14, color: Color(0xFF0066FF)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Medida para $_selectedFamily:',
+                                style: const TextStyle(
+                                  color: Color(0xFF0066FF),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: _buildSizedVariantChips(),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
-            ],
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
-              // Botones de acción (Eliminar si está editando, Cancelar, Guardar)
-              Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
+              // ÚNICAMENTE 2 BOTONES DE ACCIÓN: Relacionar Material y Guardar Cota (sin Cancelar)
+              Row(
                 children: [
-                  if (isEditing)
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.pop(
-                          context,
-                          const MeasurementModalResult(action: MeasurementModalAction.deleted),
-                        );
-                      },
-                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
-                      label: const Text(
-                        'Eliminar',
-                        style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 13),
+                  if (!widget.onlyDistance) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _esMetrado = !_esMetrado;
+                            if (_esMetrado &&
+                                (_selectedMaterial == 'Solo Medida' ||
+                                    _selectedMaterial == 'Por definir' ||
+                                    _selectedMaterial.isEmpty)) {
+                              _onFamilySelected(_selectedFamily == 'Por definir' ? 'EMT' : _selectedFamily);
+                            }
+                          });
+                        },
+                        icon: Icon(
+                          _esMetrado ? Icons.link_off_rounded : Icons.link_rounded,
+                          size: 17,
+                          color: _esMetrado ? const Color(0xFF059669) : const Color(0xFF0066FF),
+                        ),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _esMetrado ? 'Quitar Material' : 'Relacionar Material',
+                            style: TextStyle(
+                              color: _esMetrado ? const Color(0xFF059669) : const Color(0xFF0F172A),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: _esMetrado ? const Color(0xFFECFDF5) : Colors.white,
+                          side: BorderSide(
+                            color: _esMetrado ? const Color(0xFF059669) : const Color(0xFFCBD5E1),
+                            width: 1.3,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
                       ),
                     ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancelar', style: TextStyle(color: Colors.white54)),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: _submitMeasurement,
-                    icon: const Icon(Icons.check, size: 18),
-                    label: Text(isEditing ? 'Guardar Cambios' : 'Guardar Cota'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE3A51A),
-                      foregroundColor: const Color(0xFF001F2F),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _submitMeasurement,
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Guardar Cota',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0066FF),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 1,
+                      ),
                     ),
                   ),
                 ],
@@ -989,16 +953,16 @@ class _MeasurementCaptureModalState extends State<MeasurementCaptureModal> {
         label: Text(
           variant,
           style: TextStyle(
-            color: isSelected ? const Color(0xFF001F2F) : Colors.white,
+            color: isSelected ? Colors.white : const Color(0xFF0F172A),
             fontSize: 10,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
           ),
         ),
         selected: isSelected,
-        selectedColor: const Color(0xFFE3A51A),
-        backgroundColor: const Color(0xFF1E293B),
+        selectedColor: const Color(0xFF0066FF),
+        backgroundColor: Colors.white,
         side: BorderSide(
-          color: isSelected ? const Color(0xFFE3A51A) : const Color(0xFF475569),
+          color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFCBD5E1),
           width: isSelected ? 1.5 : 1.0,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),

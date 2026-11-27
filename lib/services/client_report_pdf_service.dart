@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/session_evidence_model.dart';
@@ -846,23 +848,75 @@ class ClientReportPdfService {
     return null;
   }
 
-  /// Descarga imagen 2D ArcGIS World Street Map centrada en el proyecto en formato ancho panorámico
+  /// Descarga y compone mosaico 2D de Google Maps (mt1.google.com) centrado exactamente en las coordenadas del proyecto
   static Future<Uint8List?> _fetchSatelliteMap(double lat, double lng) async {
     try {
-      const deltaLon = 0.0060; // Zoom horizontal amplio
-      const deltaLat = 0.0028; // Zoom vertical proporcional
-      final minLon = lng - deltaLon;
-      final maxLon = lng + deltaLon;
-      final minLat = lat - deltaLat;
-      final maxLat = lat + deltaLat;
+      const int zoom = 16;
+      final double n = math.pow(2.0, zoom).toDouble();
+      final double exactX = ((lng + 180.0) / 360.0) * n;
+      final double latRad = lat * math.pi / 180.0;
+      final double exactY =
+          (1.0 - (math.log(math.tan(latRad) + (1.0 / math.cos(latRad))) / math.pi)) / 2.0 * n;
 
-      final url =
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/export'
-          '?bbox=$minLon,$minLat,$maxLon,$maxLat&bboxSR=4326&imageSR=4326&size=800,380&format=jpg&f=image';
+      final int centerTileX = exactX.floor();
+      final int centerTileY = exactY.floor();
+      final int pixelOffsetX = ((exactX - centerTileX) * 256).round();
+      final int pixelOffsetY = ((exactY - centerTileY) * 256).round();
 
-      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
-      if (response.statusCode == 200 && response.bodyBytes.length > 1000) {
-        return response.bodyBytes;
+      // Descargar cuadrícula 3x3 de tiles de Google Maps 2D (256x256 c/u -> lienzo 768x768)
+      final img.Image canvas = img.Image(width: 768, height: 768);
+      final List<Future<void>> futures = [];
+
+      for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+          final int tx = centerTileX + dx;
+          final int ty = centerTileY + dy;
+          final int destX = (dx + 1) * 256;
+          final int destY = (dy + 1) * 256;
+
+          final url = 'https://mt1.google.com/vt/lyrs=m&x=$tx&y=$ty&z=$zoom&hl=es';
+          futures.add(() async {
+            try {
+              final response = await http
+                  .get(
+                    Uri.parse(url),
+                    headers: const {'User-Agent': 'VISTEC-Engineering-App/1.1'},
+                  )
+                  .timeout(const Duration(seconds: 4));
+              if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+                final decodedTile = img.decodeImage(response.bodyBytes);
+                if (decodedTile != null) {
+                  img.compositeImage(canvas, decodedTile, dstX: destX, dstY: destY);
+                }
+              }
+            } catch (_) {}
+          }());
+        }
+      }
+
+      await Future.wait(futures);
+
+      // El punto exacto (lat, lng) dentro del lienzo 768x768 está en (256 + pixelOffsetX, 256 + pixelOffsetY).
+      // Recortamos una ventana panorámica centrada exactamente en ese píxel para que el Pin Rojo del PDF sea 100% preciso.
+      final int centerX = 256 + pixelOffsetX;
+      final int centerY = 256 + pixelOffsetY;
+      const int cropW = 500;
+      const int cropH = 252;
+
+      final int cropX = (centerX - (cropW ~/ 2)).clamp(0, 768 - cropW);
+      final int cropY = (centerY - (cropH ~/ 2)).clamp(0, 768 - cropH);
+
+      final img.Image cropped = img.copyCrop(
+        canvas,
+        x: cropX,
+        y: cropY,
+        width: cropW,
+        height: cropH,
+      );
+
+      final jpgBytes = img.encodeJpg(cropped, quality: 92);
+      if (jpgBytes.length > 1500) {
+        return Uint8List.fromList(jpgBytes);
       }
     } catch (_) {
       // Fallback a gráfico vectorial 2D si se encuentra sin conexión o timeout
@@ -1079,7 +1133,7 @@ class ClientReportPdfService {
                     ),
                   ),
                   pw.Text(
-                    'ARCGIS STREETS 2D',
+                    'GOOGLE MAPS 2D',
                     style: const pw.TextStyle(
                       color: PdfColor.fromInt(0xFF38BDF8),
                       fontSize: 5.5,

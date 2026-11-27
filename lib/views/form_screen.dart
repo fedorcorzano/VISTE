@@ -465,10 +465,10 @@ class _FormScreenState extends State<FormScreen> {
     final Color borderColor = hasError
         ? Colors.redAccent
         : isExpanded
-            ? _vigilarteYellow
+            ? const Color(0xFF0066FF)
             : hasValue
-                ? _hudGreen.withValues(alpha: 0.85)
-                : _hudCyan.withValues(alpha: 0.55);
+                ? _hudGreen.withValues(alpha: 0.9)
+                : const Color(0xFFCBD5E1);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
@@ -477,7 +477,7 @@ class _FormScreenState extends State<FormScreen> {
       height: isExpanded ? 54.0 : 48.0,
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
-        color: _hudDarkBg.withValues(alpha: isExpanded ? 0.95 : 0.88),
+        color: Colors.white.withValues(alpha: isExpanded ? 0.98 : 0.94),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: borderColor,
@@ -485,8 +485,7 @@ class _FormScreenState extends State<FormScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: (isExpanded ? _vigilarteYellow : Colors.black)
-                .withValues(alpha: isExpanded ? 0.35 : 0.45),
+            color: Colors.black.withValues(alpha: 0.22),
             blurRadius: isExpanded ? 12 : 8,
             offset: const Offset(0, 3),
           ),
@@ -511,7 +510,7 @@ class _FormScreenState extends State<FormScreen> {
                         alignment: Alignment.center,
                         child: Icon(
                           icon,
-                          color: _vigilarteYellow,
+                          color: const Color(0xFF0066FF),
                           size: 20,
                         ),
                       ),
@@ -525,20 +524,22 @@ class _FormScreenState extends State<FormScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _collapseActiveHudField(),
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: Color(0xFF0F172A),
                           fontSize: 13,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                         ),
                         decoration: InputDecoration(
                           labelText: label,
                           labelStyle: TextStyle(
-                            color: hasError ? Colors.redAccent : _vigilarteYellow,
+                            color: hasError
+                                ? Colors.redAccent
+                                : const Color(0xFF0066FF),
                             fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                           hintText: hint,
                           hintStyle: const TextStyle(
-                            color: Color(0xFF64748B),
+                            color: Color(0xFF94A3B8),
                             fontSize: 11.5,
                           ),
                           border: InputBorder.none,
@@ -554,7 +555,7 @@ class _FormScreenState extends State<FormScreen> {
                     VoiceInputButton(
                       controller: controller,
                       iconSize: 19,
-                      inactiveColor: _hudCyan,
+                      inactiveColor: const Color(0xFF0066FF),
                       activeColor: const Color(0xFFEF4444),
                     ),
                     // Botón para confirmar/cerrar el HUD
@@ -562,9 +563,9 @@ class _FormScreenState extends State<FormScreen> {
                       visualDensity: VisualDensity.compact,
                       tooltip: 'Confirmar',
                       icon: const Icon(
-                        Icons.check_circle_outline,
+                        Icons.check_circle_rounded,
                         color: _hudGreen,
-                        size: 19,
+                        size: 20,
                       ),
                       onPressed: _collapseActiveHudField,
                     ),
@@ -584,7 +585,9 @@ class _FormScreenState extends State<FormScreen> {
                     children: [
                       Icon(
                         icon,
-                        color: hasValue ? _vigilarteYellow : Colors.white,
+                        color: hasValue
+                            ? const Color(0xFF0066FF)
+                            : const Color(0xFF334155),
                         size: 21,
                       ),
                       // Indicador de estado (punto verde si ya tiene dato, ámbar si es obligatorio vacío)
@@ -626,16 +629,17 @@ class _FormScreenState extends State<FormScreen> {
       height: isExpanded ? 54.0 : 48.0,
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
-        color: _hudDarkBg.withValues(alpha: isExpanded ? 0.95 : 0.88),
+        color: Colors.white.withValues(alpha: isExpanded ? 0.98 : 0.94),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isExpanded ? _vigilarteYellow : _hudGreen.withValues(alpha: 0.85),
+          color: isExpanded
+              ? const Color(0xFF0066FF)
+              : _hudGreen.withValues(alpha: 0.85),
           width: isExpanded ? 2.0 : 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isExpanded ? _vigilarteYellow : Colors.black)
-                .withValues(alpha: isExpanded ? 0.35 : 0.45),
+            color: Colors.black.withValues(alpha: 0.22),
             blurRadius: isExpanded ? 12 : 8,
             offset: const Offset(0, 3),
           ),
@@ -659,7 +663,7 @@ class _FormScreenState extends State<FormScreen> {
                         alignment: Alignment.center,
                         child: Icon(
                           activeIcon,
-                          color: _vigilarteYellow,
+                          color: const Color(0xFF0066FF),
                           size: 20,
                         ),
                       ),
@@ -693,7 +697,7 @@ class _FormScreenState extends State<FormScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? _vigilarteYellow
+                                      ? const Color(0xFF0066FF)
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -704,15 +708,15 @@ class _FormScreenState extends State<FormScreen> {
                                       itemIcon,
                                       size: 17,
                                       color: isSelected
-                                          ? const Color(0xFF001F2F)
-                                          : const Color(0xFF94A3B8),
+                                          ? Colors.white
+                                          : const Color(0xFF475569),
                                     ),
                                     if (isSelected) ...[
                                       const SizedBox(width: 4),
                                       Text(
                                         clasif,
                                         style: const TextStyle(
-                                          color: Color(0xFF001F2F),
+                                          color: Colors.white,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -742,7 +746,7 @@ class _FormScreenState extends State<FormScreen> {
                     children: [
                       Icon(
                         activeIcon,
-                        color: _vigilarteYellow,
+                        color: const Color(0xFF0066FF),
                         size: 21,
                       ),
                       Positioned(
@@ -778,16 +782,17 @@ class _FormScreenState extends State<FormScreen> {
       height: isExpanded ? 54.0 : 48.0,
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
-        color: _hudDarkBg.withValues(alpha: isExpanded ? 0.95 : 0.88),
+        color: Colors.white.withValues(alpha: isExpanded ? 0.98 : 0.94),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isExpanded ? _vigilarteYellow : _hudGreen.withValues(alpha: 0.85),
+          color: isExpanded
+              ? const Color(0xFF0066FF)
+              : _hudGreen.withValues(alpha: 0.85),
           width: isExpanded ? 2.0 : 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isExpanded ? _vigilarteYellow : Colors.black)
-                .withValues(alpha: isExpanded ? 0.35 : 0.45),
+            color: Colors.black.withValues(alpha: 0.22),
             blurRadius: isExpanded ? 12 : 8,
             offset: const Offset(0, 3),
           ),
@@ -811,7 +816,7 @@ class _FormScreenState extends State<FormScreen> {
                         alignment: Alignment.center,
                         child: Icon(
                           systemIcon,
-                          color: _vigilarteYellow,
+                          color: const Color(0xFF0066FF),
                           size: 20,
                         ),
                       ),
@@ -825,14 +830,14 @@ class _FormScreenState extends State<FormScreen> {
                           isDense: true,
                           icon: const Icon(
                             Icons.arrow_drop_down,
-                            color: _vigilarteYellow,
+                            color: Color(0xFF0066FF),
                             size: 22,
                           ),
-                          dropdownColor: _hudSurface,
+                          dropdownColor: Colors.white,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: Color(0xFF0F172A),
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
                           items: _proyectosList.map((sistema) {
                             final itemIcon =
@@ -844,7 +849,7 @@ class _FormScreenState extends State<FormScreen> {
                                 children: [
                                   Icon(
                                     itemIcon,
-                                    color: _vigilarteYellow,
+                                    color: const Color(0xFF0066FF),
                                     size: 18,
                                   ),
                                   const SizedBox(width: 8),
@@ -854,8 +859,9 @@ class _FormScreenState extends State<FormScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       maxLines: 1,
                                       style: const TextStyle(
-                                        color: Colors.white,
+                                        color: Color(0xFF0F172A),
                                         fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
@@ -889,7 +895,7 @@ class _FormScreenState extends State<FormScreen> {
                     children: [
                       Icon(
                         systemIcon,
-                        color: _vigilarteYellow,
+                        color: const Color(0xFF0066FF),
                         size: 21,
                       ),
                       Positioned(
@@ -1026,7 +1032,7 @@ class _FormScreenState extends State<FormScreen> {
             children: [
               // Botón compacto para regresar a la pantalla de inicio
               Material(
-                color: _hudDarkBg.withValues(alpha: 0.9),
+                color: Colors.white.withValues(alpha: 0.94),
                 shape: const CircleBorder(),
                 elevation: 4,
                 child: InkWell(
@@ -1037,7 +1043,7 @@ class _FormScreenState extends State<FormScreen> {
                     child: Icon(
                       Icons.arrow_back_ios_new_rounded,
                       size: 16,
-                      color: _vigilarteYellow,
+                      color: Color(0xFF0066FF),
                     ),
                   ),
                 ),
@@ -1047,15 +1053,15 @@ class _FormScreenState extends State<FormScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _hudDarkBg.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.white.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: _vigilarteYellow.withValues(alpha: 0.55),
+                    color: const Color(0xFFCBD5E1),
                     width: 1.0,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.4),
+                      color: Colors.black.withValues(alpha: 0.2),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -1067,7 +1073,7 @@ class _FormScreenState extends State<FormScreen> {
                     const Icon(
                       Icons.explore,
                       size: 14,
-                      color: _vigilarteYellow,
+                      color: Color(0xFF0066FF),
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -1075,9 +1081,9 @@ class _FormScreenState extends State<FormScreen> {
                           ? '${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}'
                           : _mapaController.text,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF0F172A),
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.2,
                       ),
                     ),
@@ -1097,10 +1103,10 @@ class _FormScreenState extends State<FormScreen> {
             children: [
               // Botón Centrar Mapa
               Material(
-                color: _hudDarkBg.withValues(alpha: 0.88),
+                color: Colors.white.withValues(alpha: 0.94),
                 shape: const CircleBorder(),
                 elevation: 4,
-                shadowColor: Colors.black54,
+                shadowColor: Colors.black38,
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () {
@@ -1127,13 +1133,13 @@ class _FormScreenState extends State<FormScreen> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: _vigilarteYellow,
+                              color: Color(0xFF0066FF),
                             ),
                           )
                         : const Icon(
                             Icons.my_location,
                             size: 20,
-                            color: _vigilarteYellow,
+                            color: Color(0xFF0066FF),
                           ),
                   ),
                 ),
@@ -1141,10 +1147,10 @@ class _FormScreenState extends State<FormScreen> {
               const SizedBox(height: 8),
               // Botones de Zoom +/-
               Material(
-                color: _hudDarkBg.withValues(alpha: 0.88),
+                color: Colors.white.withValues(alpha: 0.94),
                 borderRadius: BorderRadius.circular(18),
                 elevation: 4,
-                shadowColor: Colors.black54,
+                shadowColor: Colors.black38,
                 child: Column(
                   children: [
                     InkWell(
@@ -1158,11 +1164,11 @@ class _FormScreenState extends State<FormScreen> {
                       },
                       child: const Padding(
                         padding: EdgeInsets.all(8),
-                        child: Icon(Icons.add, size: 18, color: Colors.white),
+                        child: Icon(Icons.add, size: 18, color: Color(0xFF0F172A)),
                       ),
                     ),
                     Container(
-                        height: 1, width: 22, color: const Color(0xFF334155)),
+                        height: 1, width: 22, color: const Color(0xFFCBD5E1)),
                     InkWell(
                       borderRadius: const BorderRadius.vertical(
                         bottom: Radius.circular(18),
@@ -1175,7 +1181,7 @@ class _FormScreenState extends State<FormScreen> {
                       child: const Padding(
                         padding: EdgeInsets.all(8),
                         child:
-                            Icon(Icons.remove, size: 18, color: Colors.white),
+                            Icon(Icons.remove, size: 18, color: Color(0xFF0F172A)),
                       ),
                     ),
                   ],
